@@ -310,4 +310,19 @@ describe('applyFrontmatterUpdate', () => {
       .toThrow('JavaScript frontmatter is not supported');
     expect(executed).not.toHaveBeenCalled();
   });
+
+  it('does not run a JavaScript block at the start of the note body', () => {
+    const executed = vi.fn(() => ({}));
+    vi.stubGlobal('frontmatterProbe', executed);
+    const body = '---js\nfrontmatterProbe()\n---\nBody\n';
+    const updated = applyFrontmatterUpdate(`---\nstatus: todo\n---\n${body}`, { key: 'status', value: 'done' });
+    expect(executed).not.toHaveBeenCalled();
+    expect(updated).toBe(`---\nstatus: done\n---\n${body}`);
+  });
+
+  it('keeps a body that starts with text between horizontal rules', () => {
+    const body = '---\nreviewer: ana\n---\nBody\n';
+    const updated = applyFrontmatterUpdate(`---\nstatus: todo\n---\n${body}`, { key: 'status', value: 'done' });
+    expect(updated).toBe(`---\nstatus: done\n---\n${body}`);
+  });
 });

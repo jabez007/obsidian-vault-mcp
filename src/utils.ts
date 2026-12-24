@@ -1,7 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import matter from 'gray-matter';
-import { parseFrontmatter } from './frontmatter.js';
+import { parseFrontmatter, stringifyFrontmatter } from './frontmatter.js';
 
 export function getFirstEnv(...keys: string[]): string | null {
   for (const key of keys) {
@@ -297,5 +296,5 @@ export function applyFrontmatterUpdate(fileContent: string, update: FrontmatterU
     try { value = JSON.parse(String(update.value)); } catch { /* use as string */ }
     data[update.key] = value;
   }
-  return matter.stringify(body, data);
+  return stringifyFrontmatter(data, body);
 }

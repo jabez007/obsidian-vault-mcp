@@ -19,3 +19,12 @@ export function parseFrontmatter(noteContent: string): { data: Record<string, un
   const { data, content } = matter(noteContent, PARSE_OPTIONS);
   return { data, body: content };
 }
+
+/**
+ * Join YAML frontmatter and a note body. The body goes in as an object because
+ * gray-matter parses a string argument as a whole note, with its default
+ * engines, and merges any leading block into the frontmatter.
+ */
+export function stringifyFrontmatter(data: Record<string, unknown>, body: string): string {
+  return matter.stringify({ content: body }, data);
+}

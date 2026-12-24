@@ -11151,10 +11151,10 @@ var require_stringify = __commonJS({
       data = Object.assign({}, file2.data, data);
       const open2 = opts.delimiters[0];
       const close = opts.delimiters[1];
-      const matter3 = engine.stringify(data, options2).trim();
+      const matter2 = engine.stringify(data, options2).trim();
       let buf = "";
-      if (matter3 !== "{}") {
-        buf = newline(open2) + newline(matter3) + newline(close);
+      if (matter2 !== "{}") {
+        buf = newline(open2) + newline(matter2) + newline(close);
       }
       if (typeof file2.excerpt === "string" && file2.excerpt !== "") {
         if (str2.indexOf(file2.excerpt.trim()) === -1) {
@@ -11260,19 +11260,19 @@ var require_gray_matter = __commonJS({
     var toFile = require_to_file();
     var parse4 = require_parse();
     var utils = require_utils();
-    function matter3(input, options2) {
+    function matter2(input, options2) {
       if (input === "") {
         return { data: {}, content: input, excerpt: "", orig: input };
       }
       let file2 = toFile(input);
-      const cached2 = matter3.cache[file2.content];
+      const cached2 = matter2.cache[file2.content];
       if (!options2) {
         if (cached2) {
           file2 = Object.assign({}, cached2);
           file2.orig = cached2.orig;
           return file2;
         }
-        matter3.cache[file2.content] = file2;
+        matter2.cache[file2.content] = file2;
       }
       return parseMatter(file2, options2);
     }
@@ -11294,7 +11294,7 @@ var require_gray_matter = __commonJS({
       }
       str2 = str2.slice(openLen);
       const len = str2.length;
-      const language = matter3.language(str2, opts);
+      const language = matter2.language(str2, opts);
       if (language.name) {
         file2.language = language.name;
         str2 = str2.slice(language.raw.length);
@@ -11329,24 +11329,24 @@ var require_gray_matter = __commonJS({
       }
       return file2;
     }
-    matter3.engines = engines2;
-    matter3.stringify = function(file2, data, options2) {
-      if (typeof file2 === "string") file2 = matter3(file2, options2);
+    matter2.engines = engines2;
+    matter2.stringify = function(file2, data, options2) {
+      if (typeof file2 === "string") file2 = matter2(file2, options2);
       return stringify(file2, data, options2);
     };
-    matter3.read = function(filepath, options2) {
+    matter2.read = function(filepath, options2) {
       const str2 = fs11.readFileSync(filepath, "utf8");
-      const file2 = matter3(str2, options2);
+      const file2 = matter2(str2, options2);
       file2.path = filepath;
       return file2;
     };
-    matter3.test = function(str2, options2) {
+    matter2.test = function(str2, options2) {
       return utils.startsWith(str2, defaults(options2).delimiters[0]);
     };
-    matter3.language = function(str2, options2) {
+    matter2.language = function(str2, options2) {
       const opts = defaults(options2);
       const open2 = opts.delimiters[0];
-      if (matter3.test(str2)) {
+      if (matter2.test(str2)) {
         str2 = str2.slice(open2.length);
       }
       const language = str2.slice(0, str2.search(/\r?\n/));
@@ -11355,11 +11355,11 @@ var require_gray_matter = __commonJS({
         name: language ? language.trim() : ""
       };
     };
-    matter3.cache = {};
-    matter3.clearCache = function() {
-      matter3.cache = {};
+    matter2.cache = {};
+    matter2.clearCache = function() {
+      matter2.cache = {};
     };
-    module2.exports = matter3;
+    module2.exports = matter2;
   }
 });
 
@@ -11370,6 +11370,9 @@ function refuseJavaScript() {
 function parseFrontmatter(noteContent) {
   const { data, content } = (0, import_gray_matter.default)(noteContent, PARSE_OPTIONS);
   return { data, body: content };
+}
+function stringifyFrontmatter(data, body) {
+  return import_gray_matter.default.stringify({ content: body }, data);
 }
 var import_gray_matter, PARSE_OPTIONS;
 var init_frontmatter = __esm({
@@ -11581,15 +11584,14 @@ function applyFrontmatterUpdate(fileContent, update) {
     }
     data[update.key] = value;
   }
-  return import_gray_matter2.default.stringify(body, data);
+  return stringifyFrontmatter(data, body);
 }
-var path, fs2, import_gray_matter2, MAX_SYMLINK_DEPTH;
+var path, fs2, MAX_SYMLINK_DEPTH;
 var init_utils = __esm({
   "src/utils.ts"() {
     "use strict";
     path = __toESM(require("path"));
     fs2 = __toESM(require("fs"));
-    import_gray_matter2 = __toESM(require_gray_matter());
     init_frontmatter();
     MAX_SYMLINK_DEPTH = 40;
   }
