@@ -283,4 +283,18 @@ describe('applyFrontmatterUpdate', () => {
     expect(parsed.data).not.toHaveProperty('constructor');
     expect(parsed.data).not.toHaveProperty('prototype');
   });
+
+  it('does not carry updates over to another note with identical content', () => {
+    const template = '---\ntype: meeting\n---\nShared template body.\n';
+    applyFrontmatterUpdate(template, { key: 'status', value: 'confidential' });
+    const second = applyFrontmatterUpdate(template, { key: 'owner', value: 'sam' });
+    expect(second).toBe('---\ntype: meeting\nowner: sam\n---\nShared template body.\n');
+  });
+
+  it('rejects invalid YAML on every attempt', () => {
+    const invalid = '---\ntitle: a: b\n---\nInvalid YAML body.\n';
+    const update = () => applyFrontmatterUpdate(invalid, { key: 'status', value: 'done' });
+    expect(update).toThrow();
+    expect(update).toThrow();
+  });
 });

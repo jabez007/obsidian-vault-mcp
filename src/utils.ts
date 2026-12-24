@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import matter from 'gray-matter';
+import { parseFrontmatter } from './frontmatter.js';
 
 export function getFirstEnv(...keys: string[]): string | null {
   for (const key of keys) {
@@ -285,16 +286,16 @@ type FrontmatterUpdate =
 
 /** Apply a single key/value or a batch of updates to YAML frontmatter. Returns updated file content. */
 export function applyFrontmatterUpdate(fileContent: string, update: FrontmatterUpdate): string {
-  const parsed = matter(fileContent);
+  const { data, body } = parseFrontmatter(fileContent);
   if (update.updates) {
     for (const [k, v] of Object.entries(update.updates)) {
       if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-      parsed.data[k] = v;
+      data[k] = v;
     }
   } else {
     let value: unknown = update.value;
     try { value = JSON.parse(String(update.value)); } catch { /* use as string */ }
-    parsed.data[update.key] = value;
+    data[update.key] = value;
   }
-  return matter.stringify(parsed.content, parsed.data);
+  return matter.stringify(body, data);
 }

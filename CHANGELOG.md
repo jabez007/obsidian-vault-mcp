@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Stop frontmatter updates from leaking between notes with identical content. Reject invalid YAML on every attempt. Previously, a retry reported success and wrote a second frontmatter block above the invalid one.
+
 ## [2.4.1] - 2026-10-29
 
 - Remove duplicated pre-compaction data from snapshot exports with bounded maintenance passes that finish without rewriting data. Snapshot policy version 4 regenerates exports made under older policies. The live index and published exports remain unchanged. Addresses the data duplication in #33; LanceDB can still retain multiple versions and index files.

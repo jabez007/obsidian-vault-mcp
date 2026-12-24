@@ -11363,6 +11363,20 @@ var require_gray_matter = __commonJS({
   }
 });
 
+// src/frontmatter.ts
+function parseFrontmatter(noteContent) {
+  const { data, content } = (0, import_gray_matter.default)(noteContent, PARSE_OPTIONS);
+  return { data, body: content };
+}
+var import_gray_matter, PARSE_OPTIONS;
+var init_frontmatter = __esm({
+  "src/frontmatter.ts"() {
+    "use strict";
+    import_gray_matter = __toESM(require_gray_matter());
+    PARSE_OPTIONS = {};
+  }
+});
+
 // src/utils.ts
 function getFirstEnv(...keys) {
   for (const key of keys) {
@@ -11550,11 +11564,11 @@ function stripHeadingFromLink(link) {
   return idx === -1 ? link : link.slice(0, idx);
 }
 function applyFrontmatterUpdate(fileContent, update) {
-  const parsed = (0, import_gray_matter.default)(fileContent);
+  const { data, body } = parseFrontmatter(fileContent);
   if (update.updates) {
     for (const [k2, v2] of Object.entries(update.updates)) {
       if (k2 === "__proto__" || k2 === "constructor" || k2 === "prototype") continue;
-      parsed.data[k2] = v2;
+      data[k2] = v2;
     }
   } else {
     let value = update.value;
@@ -11562,17 +11576,18 @@ function applyFrontmatterUpdate(fileContent, update) {
       value = JSON.parse(String(update.value));
     } catch {
     }
-    parsed.data[update.key] = value;
+    data[update.key] = value;
   }
-  return import_gray_matter.default.stringify(parsed.content, parsed.data);
+  return import_gray_matter2.default.stringify(body, data);
 }
-var path, fs2, import_gray_matter, MAX_SYMLINK_DEPTH;
+var path, fs2, import_gray_matter2, MAX_SYMLINK_DEPTH;
 var init_utils = __esm({
   "src/utils.ts"() {
     "use strict";
     path = __toESM(require("path"));
     fs2 = __toESM(require("fs"));
-    import_gray_matter = __toESM(require_gray_matter());
+    import_gray_matter2 = __toESM(require_gray_matter());
+    init_frontmatter();
     MAX_SYMLINK_DEPTH = 40;
   }
 });
@@ -34813,7 +34828,7 @@ function chunkingOptionsFromEnv() {
 function sleep(ms2) {
   return new Promise((resolve4) => setTimeout(resolve4, ms2));
 }
-var lancedb2, fs9, path6, os2, crypto, import_apache_arrow, import_gray_matter2, import_md52, STORAGE_DIR_NAME, LEGACY_STORAGE_DIR_NAME, INDEX_LOCK_FILE_NAME, INDEX_METADATA_FILE_NAME, SCHEMA_VERSION_FILE_NAME, NOTES_TABLE_NAME, NOTES_TABLE_SCHEMA_VERSION, EMBEDDING_DIMENSIONS, INDEX_RETENTION_DAYS, FULL_REINDEX_REQUIRED_MESSAGE, SEARCH_RESULT_COLUMNS, NOTES_TABLE_SCHEMA, VaultIndexer;
+var lancedb2, fs9, path6, os2, crypto, import_apache_arrow, import_md52, STORAGE_DIR_NAME, LEGACY_STORAGE_DIR_NAME, INDEX_LOCK_FILE_NAME, INDEX_METADATA_FILE_NAME, SCHEMA_VERSION_FILE_NAME, NOTES_TABLE_NAME, NOTES_TABLE_SCHEMA_VERSION, EMBEDDING_DIMENSIONS, INDEX_RETENTION_DAYS, FULL_REINDEX_REQUIRED_MESSAGE, SEARCH_RESULT_COLUMNS, NOTES_TABLE_SCHEMA, VaultIndexer;
 var init_store = __esm({
   "src/rag/store.ts"() {
     "use strict";
@@ -34824,7 +34839,7 @@ var init_store = __esm({
     crypto = __toESM(require("crypto"));
     import_apache_arrow = require("apache-arrow");
     init_index_min();
-    import_gray_matter2 = __toESM(require_gray_matter());
+    init_frontmatter();
     import_md52 = __toESM(require_md5());
     init_embedder();
     init_chunking();
@@ -35321,7 +35336,7 @@ var init_store = __esm({
       }
       prepareNoteChunks(relativePath, content) {
         const contentHash = (0, import_md52.default)(content);
-        const { content: body, data: metadata } = (0, import_gray_matter2.default)(content);
+        const { body, data: metadata } = parseFrontmatter(content);
         const chunkingOptions = chunkingOptionsFromEnv();
         chunkingOptions.graphMetadata = {
           entities: normalizeToStringArray(metadata.entities),
