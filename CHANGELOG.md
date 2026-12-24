@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Security:** Refuse frontmatter that opens with `---js` or `---javascript`. Earlier versions ran it as code when they indexed the note or updated its frontmatter. Such notes now count as failed during indexing, and other notes are still indexed.
 - Stop frontmatter updates from leaking between notes with identical content. Reject invalid YAML on every attempt. Previously, a retry reported success and wrote a second frontmatter block above the invalid one.
 
 ## [2.4.1] - 2026-10-29

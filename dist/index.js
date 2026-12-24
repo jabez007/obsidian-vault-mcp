@@ -11364,6 +11364,9 @@ var require_gray_matter = __commonJS({
 });
 
 // src/frontmatter.ts
+function refuseJavaScript() {
+  throw new Error("JavaScript frontmatter is not supported. Use YAML.");
+}
 function parseFrontmatter(noteContent) {
   const { data, content } = (0, import_gray_matter.default)(noteContent, PARSE_OPTIONS);
   return { data, body: content };
@@ -11373,7 +11376,7 @@ var init_frontmatter = __esm({
   "src/frontmatter.ts"() {
     "use strict";
     import_gray_matter = __toESM(require_gray_matter());
-    PARSE_OPTIONS = {};
+    PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
   }
 });
 

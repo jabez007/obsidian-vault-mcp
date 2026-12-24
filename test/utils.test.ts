@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import * as path from 'path';
 import matter from 'gray-matter';
 import {
@@ -257,6 +257,10 @@ describe('stripHeadingFromLink', () => {
 });
 
 describe('applyFrontmatterUpdate', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('applies a single parsed JSON value', () => {
     const updated = applyFrontmatterUpdate('---\ntags: []\n---\nBody\n', { key: 'done', value: 'true' });
     const parsed = matter(updated);
@@ -296,5 +300,14 @@ describe('applyFrontmatterUpdate', () => {
     const update = () => applyFrontmatterUpdate(invalid, { key: 'status', value: 'done' });
     expect(update).toThrow();
     expect(update).toThrow();
+  });
+
+  it.each(['js', 'javascript', 'JavaScript'])('refuses %s frontmatter without running it', (language) => {
+    const executed = vi.fn(() => ({}));
+    vi.stubGlobal('frontmatterProbe', executed);
+    const note = `---${language}\nfrontmatterProbe()\n---\nBody\n`;
+    expect(() => applyFrontmatterUpdate(note, { key: 'status', value: 'done' }))
+      .toThrow('JavaScript frontmatter is not supported');
+    expect(executed).not.toHaveBeenCalled();
   });
 });

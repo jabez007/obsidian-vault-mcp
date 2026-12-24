@@ -80,6 +80,7 @@ describe('VaultIndexer path resolution and storage', () => {
     }
     await fs.rm(tempDir, { recursive: true, force: true });
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     mockHomedir = null;
     for (const key of allowedVaultEnvKeys) {
       const originalValue = originalAllowedVaultEnv[key];
@@ -102,6 +103,19 @@ describe('VaultIndexer path resolution and storage', () => {
   function getVaultStorePath(vaultId = md5(path.resolve(vaultPath))) {
     return path.join(workspacePath, STORAGE_DIR_NAME, 'vaults', vaultId);
   }
+
+  it('indexes other notes without running JavaScript frontmatter', async () => {
+    const executed = vi.fn(() => ({}));
+    vi.stubGlobal('frontmatterProbe', executed);
+    const body = 'This is a sufficiently long note to pass the minimum chunk size filter of forty characters.';
+    await fs.writeFile(path.join(vaultPath, 'script.md'), `---js\nfrontmatterProbe()\n---\n${body}`, 'utf-8');
+    await fs.writeFile(path.join(vaultPath, 'plain.md'), body, 'utf-8');
+
+    const result = await indexer.indexVault(vaultPath, false, workspacePath);
+
+    expect(executed).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ success: false, chunks: 1, message: 'Failed to index 1 file(s).' });
+  });
 
   it('uses workspace_path when provided', async () => {
     // Add a note long enough to be indexed

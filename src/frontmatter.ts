@@ -1,10 +1,18 @@
 import matter from 'gray-matter';
 
-// Every note must be parsed here. Without an options argument, gray-matter
-// caches each result by note content and returns the same `data` object to
-// later callers. A change made for one note then reaches every note with
-// identical content, and a parse that threw returns empty data the next time.
-const PARSE_OPTIONS = {};
+function refuseJavaScript(): never {
+  throw new Error('JavaScript frontmatter is not supported. Use YAML.');
+}
+
+// Every note must be parsed here. gray-matter passes frontmatter that opens
+// with `---js` to eval, and note content is untrusted. This engine entry also
+// covers the `js` alias and other letter cases.
+//
+// Without an options argument, gray-matter caches each result by note content
+// and returns the same `data` object to later callers. A change made for one
+// note then reaches every note with identical content, and a parse that threw
+// returns empty data the next time.
+const PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
 
 /** Split a note into its frontmatter data and body. Throws if the frontmatter is invalid. */
 export function parseFrontmatter(noteContent: string): { data: Record<string, unknown>; body: string } {
