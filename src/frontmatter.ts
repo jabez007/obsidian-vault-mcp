@@ -29,10 +29,17 @@ export function parseFrontmatter(noteContent: string): { data: Record<string, un
 }
 
 /**
- * Join YAML frontmatter and a note body. The body goes in as an object because
- * gray-matter parses a string argument as a whole note, with its default
- * engines, and merges any leading block into the frontmatter.
+ * Set frontmatter keys in a note and return the new note text. Throws if the
+ * frontmatter is invalid or is not key-value pairs.
  */
-export function stringifyFrontmatter(data: Record<string, unknown>, body: string): string {
+export function updateFrontmatter(noteContent: string, changes: [key: string, value: unknown][]): string {
+  const { data, body } = parseFrontmatter(noteContent);
+  if (Object.prototype.toString.call(data) !== '[object Object]') {
+    throw new Error('Frontmatter must be key-value pairs to be updated.');
+  }
+  for (const [key, value] of changes) data[key] = value;
+  // The body goes in as an object because gray-matter parses a string argument
+  // as a whole note, with its default engines, and merges any leading block
+  // into the frontmatter.
   return matter.stringify({ content: body }, data);
 }

@@ -11372,7 +11372,12 @@ function parseFrontmatter(noteContent) {
   if (/^(js|javascript)$/i.test(language)) refuseJavaScript();
   return { data, body: content };
 }
-function stringifyFrontmatter(data, body) {
+function updateFrontmatter(noteContent, changes) {
+  const { data, body } = parseFrontmatter(noteContent);
+  if (Object.prototype.toString.call(data) !== "[object Object]") {
+    throw new Error("Frontmatter must be key-value pairs to be updated.");
+  }
+  for (const [key, value] of changes) data[key] = value;
   return import_gray_matter.default.stringify({ content: body }, data);
 }
 var import_gray_matter, PARSE_OPTIONS;
@@ -11571,25 +11576,17 @@ function stripHeadingFromLink(link) {
   return idx === -1 ? link : link.slice(0, idx);
 }
 function applyFrontmatterUpdate(fileContent, update) {
-  const { data, body } = parseFrontmatter(fileContent);
-  if (Object.prototype.toString.call(data) !== "[object Object]") {
-    throw new Error("Frontmatter must be key-value pairs to be updated.");
-  }
   if (update.updates) {
-    for (const [k2, v2] of Object.entries(update.updates)) {
-      if (k2 === "__proto__" || k2 === "constructor" || k2 === "prototype") continue;
-      data[k2] = v2;
-    }
-  } else {
-    if (update.key === "__proto__") throw new Error('Frontmatter key "__proto__" is not allowed.');
-    let value = update.value;
-    try {
-      value = JSON.parse(String(update.value));
-    } catch {
-    }
-    data[update.key] = value;
+    const reserved = ["__proto__", "constructor", "prototype"];
+    return updateFrontmatter(fileContent, Object.entries(update.updates).filter(([key]) => !reserved.includes(key)));
   }
-  return stringifyFrontmatter(data, body);
+  if (update.key === "__proto__") throw new Error('Frontmatter key "__proto__" is not allowed.');
+  let value = update.value;
+  try {
+    value = JSON.parse(String(update.value));
+  } catch {
+  }
+  return updateFrontmatter(fileContent, [[update.key, value]]);
 }
 var path, fs2, MAX_SYMLINK_DEPTH;
 var init_utils = __esm({
