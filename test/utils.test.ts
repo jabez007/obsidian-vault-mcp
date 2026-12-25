@@ -395,6 +395,13 @@ describe('applyFrontmatterUpdate', () => {
     );
   });
 
+  it('accepts dates with an explicit timestamp tag', () => {
+    const update = (block: string) => applyFrontmatterUpdate(`---\n${block}\n---\nBody\n`, { key: 'status', value: 'done' });
+    expect(update('status: todo\ndate: !!timestamp 2026-11-10')).toBe('---\nstatus: done\ndate: !!timestamp 2026-11-10\n---\nBody\n');
+    expect(update('status: &state todo\nprevious: *state\ndate: !!timestamp 2026-11-10'))
+      .toBe('---\nstatus: done\nprevious: todo\ndate: 2026-11-10\n---\nBody\n');
+  });
+
   it('does not carry updates over to another note with identical content', () => {
     const template = '---\ntype: meeting\n---\nShared template body.\n';
     applyFrontmatterUpdate(template, { key: 'status', value: 'confidential' });

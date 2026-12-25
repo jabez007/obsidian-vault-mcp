@@ -18790,7 +18790,7 @@ ${formatYaml(data)}---
 ${body.endsWith("\n") ? body : `${body}
 `}`;
 }
-var import_node_util, import_gray_matter, import_js_yaml, import_yaml, PARSE_OPTIONS, DATES_AS_TEXT, UPDATE_OPTIONS;
+var import_node_util, import_gray_matter, import_js_yaml, import_yaml, PARSE_OPTIONS, TIMESTAMP_TAG, DATES_AS_TEXT, UPDATE_OPTIONS;
 var init_frontmatter = __esm({
   "src/frontmatter.ts"() {
     "use strict";
@@ -18799,9 +18799,11 @@ var init_frontmatter = __esm({
     import_js_yaml = __toESM(require_js_yaml2());
     import_yaml = __toESM(require_dist());
     PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
+    TIMESTAMP_TAG = "tag:yaml.org,2002:timestamp";
     DATES_AS_TEXT = new import_js_yaml.Schema({
       include: [import_js_yaml.DEFAULT_SAFE_SCHEMA],
-      implicit: [new import_js_yaml.Type("tag:yaml.org,2002:timestamp", { kind: "scalar", resolve: () => false })]
+      implicit: [new import_js_yaml.Type(TIMESTAMP_TAG, { kind: "scalar", resolve: () => false })],
+      explicit: [new import_js_yaml.Type(TIMESTAMP_TAG, { kind: "scalar" })]
     });
     UPDATE_OPTIONS = {
       engines: {

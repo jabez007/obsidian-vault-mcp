@@ -18,11 +18,14 @@ function refuseJavaScript(): never {
 const PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
 
 // js-yaml reads a bare date as a Date and writes it back as a full timestamp.
-// Updates use this schema, which replaces the timestamp type with one that
-// never matches, so a date is read and written as the text in the note.
+// Updates use this schema to read and write a date as the text in the note.
+// The implicit type never matches, so a bare date is plain text. The explicit
+// type keeps the text of a value tagged with `!!timestamp`.
+const TIMESTAMP_TAG = 'tag:yaml.org,2002:timestamp';
 const DATES_AS_TEXT = new Schema({
   include: [DEFAULT_SAFE_SCHEMA],
-  implicit: [new Type('tag:yaml.org,2002:timestamp', { kind: 'scalar', resolve: () => false })],
+  implicit: [new Type(TIMESTAMP_TAG, { kind: 'scalar', resolve: () => false })],
+  explicit: [new Type(TIMESTAMP_TAG, { kind: 'scalar' })],
 });
 const UPDATE_OPTIONS = {
   engines: {
