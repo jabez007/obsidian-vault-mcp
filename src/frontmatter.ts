@@ -35,17 +35,38 @@ function formatEntry(key: string, value: unknown): string {
   return matter.stringify({ content: '' }, { [key]: value }).replace(/^---\n/, '').replace(/\n---\n*$/, '');
 }
 
-/** Replace one key's text in a YAML block, or add the key at the end. */
-function setKeyInBlock(block: string, key: string, entry: string, eol: string): string {
+/** Find where each key and its value sit in a YAML block. A comment after the value is left out. */
+function findEntries(block: string): Map<unknown, { start: number; end: number }> {
+  const entries = new Map<unknown, { start: number; end: number }>();
   // The failsafe schema reads every key as the text in the note.
   const { contents } = parseDocument(block, { schema: 'failsafe' });
-  const pair = isMap(contents) ? contents.items.find(({ key: k }) => isScalar(k) && k.value === key) : undefined;
-  const keyRange = isNode(pair?.key) ? pair.key.range : undefined;
-  if (!keyRange) return block + eol + entry;
+  if (!isMap(contents)) return entries;
 
-  const valueEnd = isNode(pair?.value) && pair.value.range ? pair.value.range[1] : keyRange[1];
-  const oldEntry = block.slice(keyRange[0], valueEnd).trimEnd();
-  return block.slice(0, keyRange[0]) + entry + block.slice(keyRange[0] + oldEntry.length);
+  for (const { key, value } of contents.items) {
+    if (!isScalar(key) || !key.range) continue;
+    const [start, keyEnd] = key.range;
+    const valueEnd = isNode(value) && value.range ? value.range[1] : keyEnd;
+    entries.set(key.value, { start, end: start + block.slice(start, valueEnd).trimEnd().length });
+  }
+  return entries;
+}
+
+/** Replace the text of each changed key in a YAML block, and add new keys at the end. */
+function setKeysInBlock(block: string, changes: [key: string, value: unknown][], eol: string): string {
+  const entries = findEntries(block);
+  const edits = changes.map(([key, value]) => {
+    const text = formatEntry(key, value).replace(/\n/g, eol);
+    const entry = entries.get(key);
+    return entry ? { ...entry, text } : { start: block.length, end: block.length, text: eol + text };
+  });
+
+  let edited = '';
+  let position = 0;
+  for (const { start, end, text } of edits.sort((a, b) => a.start - b.start)) {
+    edited += block.slice(position, start) + text;
+    position = end;
+  }
+  return edited + block.slice(position);
 }
 
 /**
@@ -65,10 +86,7 @@ function editInPlace(
 
   const eol = noteContent.startsWith('\r\n', start) ? '\r\n' : '\n';
   const blockEnd = noteContent[end - 1] === '\r' ? end - 1 : end;
-  let block = noteContent.slice(start, blockEnd);
-  for (const [key, value] of changes) {
-    block = setKeyInBlock(block, key, formatEntry(key, value).replace(/\n/g, eol), eol);
-  }
+  const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, eol);
 
   const edited = noteContent.slice(0, start) + block + noteContent.slice(blockEnd);
   try {

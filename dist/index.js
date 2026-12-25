@@ -18705,14 +18705,32 @@ function parseFrontmatter(noteContent) {
 function formatEntry(key, value) {
   return import_gray_matter.default.stringify({ content: "" }, { [key]: value }).replace(/^---\n/, "").replace(/\n---\n*$/, "");
 }
-function setKeyInBlock(block, key, entry, eol) {
+function findEntries(block) {
+  const entries = /* @__PURE__ */ new Map();
   const { contents } = (0, import_yaml.parseDocument)(block, { schema: "failsafe" });
-  const pair = (0, import_yaml.isMap)(contents) ? contents.items.find(({ key: k2 }) => (0, import_yaml.isScalar)(k2) && k2.value === key) : void 0;
-  const keyRange = (0, import_yaml.isNode)(pair?.key) ? pair.key.range : void 0;
-  if (!keyRange) return block + eol + entry;
-  const valueEnd = (0, import_yaml.isNode)(pair?.value) && pair.value.range ? pair.value.range[1] : keyRange[1];
-  const oldEntry = block.slice(keyRange[0], valueEnd).trimEnd();
-  return block.slice(0, keyRange[0]) + entry + block.slice(keyRange[0] + oldEntry.length);
+  if (!(0, import_yaml.isMap)(contents)) return entries;
+  for (const { key, value } of contents.items) {
+    if (!(0, import_yaml.isScalar)(key) || !key.range) continue;
+    const [start, keyEnd] = key.range;
+    const valueEnd = (0, import_yaml.isNode)(value) && value.range ? value.range[1] : keyEnd;
+    entries.set(key.value, { start, end: start + block.slice(start, valueEnd).trimEnd().length });
+  }
+  return entries;
+}
+function setKeysInBlock(block, changes, eol) {
+  const entries = findEntries(block);
+  const edits = changes.map(([key, value]) => {
+    const text = formatEntry(key, value).replace(/\n/g, eol);
+    const entry = entries.get(key);
+    return entry ? { ...entry, text } : { start: block.length, end: block.length, text: eol + text };
+  });
+  let edited = "";
+  let position = 0;
+  for (const { start, end, text } of edits.sort((a, b) => a.start - b.start)) {
+    edited += block.slice(position, start) + text;
+    position = end;
+  }
+  return edited + block.slice(position);
 }
 function editInPlace(noteContent, changes, expected) {
   const start = /^\uFEFF?---(?!-).*/.exec(noteContent)?.[0].length;
@@ -18720,10 +18738,7 @@ function editInPlace(noteContent, changes, expected) {
   if (end === -1) return null;
   const eol = noteContent.startsWith("\r\n", start) ? "\r\n" : "\n";
   const blockEnd = noteContent[end - 1] === "\r" ? end - 1 : end;
-  let block = noteContent.slice(start, blockEnd);
-  for (const [key, value] of changes) {
-    block = setKeyInBlock(block, key, formatEntry(key, value).replace(/\n/g, eol), eol);
-  }
+  const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, eol);
   const edited = noteContent.slice(0, start) + block + noteContent.slice(blockEnd);
   try {
     return (0, import_node_util.isDeepStrictEqual)(parseFrontmatter(edited), expected) ? edited : null;

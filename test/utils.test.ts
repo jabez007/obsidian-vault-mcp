@@ -340,6 +340,15 @@ describe('applyFrontmatterUpdate', () => {
       expect(updated).toBe(note(['tags: x', 'date: 2026-11-10']));
     });
 
+    // Parsing the block again for every key took 7 seconds here, past the test timeout.
+    it('when a batch changes hundreds of keys', () => {
+      const keys = Array.from({ length: 800 }, (_, index) => `key${index}`);
+      const updated = applyFrontmatterUpdate(note(keys.map(key => `${key}: old # keep`)), {
+        updates: Object.fromEntries(keys.map(key => [key, 'new'])),
+      });
+      expect(updated).toBe(note(keys.map(key => `${key}: new # keep`)));
+    });
+
     it('when the frontmatter is empty or has only a comment', () => {
       expect(applyFrontmatterUpdate(note([]), { key: 'status', value: 'done' })).toBe(note(['status: done']));
       expect(applyFrontmatterUpdate(note(['# todo']), { key: 'status', value: 'done' })).toBe(note(['# todo', 'status: done']));
