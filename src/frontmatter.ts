@@ -124,6 +124,12 @@ function findBlock(noteContent: string): { start: number; end: number } | null {
   return start === undefined || end === -1 ? null : { start, end };
 }
 
+/** Find where the frontmatter ends, just after its closing `---`. Returns 0 when there is none. */
+export function frontmatterEnd(noteContent: string): number {
+  const range = findBlock(noteContent);
+  return range ? range.end + '\n---'.length : 0;
+}
+
 /**
  * Change only the text of the given keys. Returns null when the note has no
  * closed frontmatter block, or when the edited text does not parse to

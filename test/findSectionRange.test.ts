@@ -87,4 +87,46 @@ describe('findSectionRange', () => {
     expect(result).not.toBeNull();
     expect(result!.headingStart).toBeGreaterThan(0);
   });
+
+  const sectionText = (content: string, heading: string) => {
+    const range = findSectionRange(content, heading);
+    return range && content.slice(range.headingStart, range.bodyEnd);
+  };
+
+  it.each([
+    ['a fenced block', '```bash\n# comment\n```'],
+    ['a tilde fence', '~~~\n# comment\n~~~'],
+    ['a longer fence that contains a shorter one', '````md\n```\n# comment\n```\n## Log\n````'],
+    ['a fence whose content looks like another opening fence', '```md\n```js\n# comment\n```'],
+    ['a fence in a list item', '- ```bash\n  # comment\n  ```'],
+    ['a fence in a numbered list item', '10. ```bash\n    # comment\n    ```'],
+    ['a fence indented with a tab', '- item\n\t```bash\n\t# comment\n\t```'],
+    ['an HTML comment', '<!--\n# comment\n-->'],
+    ['a line that starts with inline code', '```# comment``` is inline'],
+  ])('keeps the whole section when it has %s', (_kind, block) => {
+    for (const eol of ['\n', '\r\n']) {
+      const section = `## Log\n\n${block}\n\nafter\n\n`.replace(/\n/g, eol);
+      expect(sectionText(`${section}## Next${eol}`, 'Log')).toBe(section);
+    }
+  });
+
+  it.each([
+    ['a code block', '```md\n## Log\nexample\n```\n\n'],
+    ['a code block in a list item', '- ```md\n  x\n  ```\n\n'],
+    ['a frontmatter comment', '---\n## Log\ntags: [a]\n---\n\n'],
+  ])('finds the heading after %s', (_kind, before) => {
+    expect(sectionText(`${before}## Log\n\nreal\n`, 'Log')).toBe('## Log\n\nreal\n');
+  });
+
+  it.each([
+    ['code', '```md\n## Log\n```\n'],
+    ['an unclosed code block', '```md\ntext\n\n## Log\n'],
+    ['frontmatter', '---\n# Log\ntags: [a]\n---\nBody\n'],
+  ])('returns null when the heading is only in %s', (_kind, content) => {
+    expect(findSectionRange(content, 'Log')).toBeNull();
+  });
+
+  it('does not join an empty heading with the text below it', () => {
+    expect(findSectionRange('##\n\nLog\n', 'Log')).toBeNull();
+  });
 });
