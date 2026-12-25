@@ -288,6 +288,11 @@ describe('applyFrontmatterUpdate', () => {
     expect(parsed.data).not.toHaveProperty('prototype');
   });
 
+  it.each(['text', '{"polluted": true}'])('refuses a single update to the __proto__ key with value %s', (value) => {
+    expect(() => applyFrontmatterUpdate('---\nstatus: todo\n---\nBody\n', { key: '__proto__', value }))
+      .toThrow('Frontmatter key "__proto__" is not allowed');
+  });
+
   it('does not carry updates over to another note with identical content', () => {
     const template = '---\ntype: meeting\n---\nShared template body.\n';
     applyFrontmatterUpdate(template, { key: 'status', value: 'confidential' });

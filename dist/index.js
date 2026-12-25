@@ -11581,6 +11581,7 @@ function applyFrontmatterUpdate(fileContent, update) {
       data[k2] = v2;
     }
   } else {
+    if (update.key === "__proto__") throw new Error('Frontmatter key "__proto__" is not allowed.');
     let value = update.value;
     try {
       value = JSON.parse(String(update.value));

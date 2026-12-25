@@ -295,6 +295,8 @@ export function applyFrontmatterUpdate(fileContent: string, update: FrontmatterU
       data[k] = v;
     }
   } else {
+    // Assigning this key sets the object's prototype, so it would never be written.
+    if (update.key === '__proto__') throw new Error('Frontmatter key "__proto__" is not allowed.');
     let value: unknown = update.value;
     try { value = JSON.parse(String(update.value)); } catch { /* use as string */ }
     data[update.key] = value;
