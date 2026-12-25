@@ -8308,7 +8308,7 @@ var require_type = __commonJS({
       }
       return result;
     }
-    function Type(tag, options2) {
+    function Type2(tag, options2) {
       options2 = options2 || {};
       Object.keys(options2).forEach(function(name) {
         if (TYPE_CONSTRUCTOR_OPTIONS.indexOf(name) === -1) {
@@ -8332,7 +8332,7 @@ var require_type = __commonJS({
         throw new YAMLException('Unknown kind "' + this.kind + '" is specified for "' + tag + '" YAML type.');
       }
     }
-    module2.exports = Type;
+    module2.exports = Type2;
   }
 });
 
@@ -8342,7 +8342,7 @@ var require_schema = __commonJS({
     "use strict";
     var common = require_common();
     var YAMLException = require_exception();
-    var Type = require_type();
+    var Type2 = require_type();
     function compileList(schema, name, result) {
       var exclude = [];
       schema.include.forEach(function(includedSchema) {
@@ -8375,7 +8375,7 @@ var require_schema = __commonJS({
       }
       return result;
     }
-    function Schema2(definition) {
+    function Schema3(definition) {
       this.include = definition.include || [];
       this.implicit = definition.implicit || [];
       this.explicit = definition.explicit || [];
@@ -8388,12 +8388,12 @@ var require_schema = __commonJS({
       this.compiledExplicit = compileList(this, "explicit", []);
       this.compiledTypeMap = compileMap(this.compiledImplicit, this.compiledExplicit);
     }
-    Schema2.DEFAULT = null;
-    Schema2.create = function createSchema() {
+    Schema3.DEFAULT = null;
+    Schema3.create = function createSchema() {
       var schemas, types;
       switch (arguments.length) {
         case 1:
-          schemas = Schema2.DEFAULT;
+          schemas = Schema3.DEFAULT;
           types = arguments[0];
           break;
         case 2:
@@ -8406,21 +8406,21 @@ var require_schema = __commonJS({
       schemas = common.toArray(schemas);
       types = common.toArray(types);
       if (!schemas.every(function(schema) {
-        return schema instanceof Schema2;
+        return schema instanceof Schema3;
       })) {
         throw new YAMLException("Specified list of super schemas (or a single Schema object) contains a non-Schema object.");
       }
       if (!types.every(function(type) {
-        return type instanceof Type;
+        return type instanceof Type2;
       })) {
         throw new YAMLException("Specified list of YAML types (or a single Type object) contains a non-Type object.");
       }
-      return new Schema2({
+      return new Schema3({
         include: schemas,
         explicit: types
       });
     };
-    module2.exports = Schema2;
+    module2.exports = Schema3;
   }
 });
 
@@ -8428,8 +8428,8 @@ var require_schema = __commonJS({
 var require_str = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/str.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
-    module2.exports = new Type("tag:yaml.org,2002:str", {
+    var Type2 = require_type();
+    module2.exports = new Type2("tag:yaml.org,2002:str", {
       kind: "scalar",
       construct: function(data) {
         return data !== null ? data : "";
@@ -8442,8 +8442,8 @@ var require_str = __commonJS({
 var require_seq = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/seq.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
-    module2.exports = new Type("tag:yaml.org,2002:seq", {
+    var Type2 = require_type();
+    module2.exports = new Type2("tag:yaml.org,2002:seq", {
       kind: "sequence",
       construct: function(data) {
         return data !== null ? data : [];
@@ -8456,8 +8456,8 @@ var require_seq = __commonJS({
 var require_map = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/map.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
-    module2.exports = new Type("tag:yaml.org,2002:map", {
+    var Type2 = require_type();
+    module2.exports = new Type2("tag:yaml.org,2002:map", {
       kind: "mapping",
       construct: function(data) {
         return data !== null ? data : {};
@@ -8470,8 +8470,8 @@ var require_map = __commonJS({
 var require_failsafe = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/schema/failsafe.js"(exports2, module2) {
     "use strict";
-    var Schema2 = require_schema();
-    module2.exports = new Schema2({
+    var Schema3 = require_schema();
+    module2.exports = new Schema3({
       explicit: [
         require_str(),
         require_seq(),
@@ -8485,7 +8485,7 @@ var require_failsafe = __commonJS({
 var require_null = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/null.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     function resolveYamlNull(data) {
       if (data === null) return true;
       var max = data.length;
@@ -8497,7 +8497,7 @@ var require_null = __commonJS({
     function isNull(object3) {
       return object3 === null;
     }
-    module2.exports = new Type("tag:yaml.org,2002:null", {
+    module2.exports = new Type2("tag:yaml.org,2002:null", {
       kind: "scalar",
       resolve: resolveYamlNull,
       construct: constructYamlNull,
@@ -8525,7 +8525,7 @@ var require_null = __commonJS({
 var require_bool = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/bool.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     function resolveYamlBoolean(data) {
       if (data === null) return false;
       var max = data.length;
@@ -8537,7 +8537,7 @@ var require_bool = __commonJS({
     function isBoolean(object3) {
       return Object.prototype.toString.call(object3) === "[object Boolean]";
     }
-    module2.exports = new Type("tag:yaml.org,2002:bool", {
+    module2.exports = new Type2("tag:yaml.org,2002:bool", {
       kind: "scalar",
       resolve: resolveYamlBoolean,
       construct: constructYamlBoolean,
@@ -8563,7 +8563,7 @@ var require_int = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/int.js"(exports2, module2) {
     "use strict";
     var common = require_common();
-    var Type = require_type();
+    var Type2 = require_type();
     function isHexCode(c) {
       return 48 <= c && c <= 57 || 65 <= c && c <= 70 || 97 <= c && c <= 102;
     }
@@ -8660,7 +8660,7 @@ var require_int = __commonJS({
     function isInteger(object3) {
       return Object.prototype.toString.call(object3) === "[object Number]" && (object3 % 1 === 0 && !common.isNegativeZero(object3));
     }
-    module2.exports = new Type("tag:yaml.org,2002:int", {
+    module2.exports = new Type2("tag:yaml.org,2002:int", {
       kind: "scalar",
       resolve: resolveYamlInteger,
       construct: constructYamlInteger,
@@ -8696,7 +8696,7 @@ var require_float = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/float.js"(exports2, module2) {
     "use strict";
     var common = require_common();
-    var Type = require_type();
+    var Type2 = require_type();
     var YAML_FLOAT_PATTERN = new RegExp(
       // 2.5e4, 2.5 and integers
       "^(?:[-+]?(?:0|[1-9][0-9_]*)(?:\\.[0-9_]*)?(?:[eE][-+]?[0-9]+)?|\\.[0-9_]+(?:[eE][-+]?[0-9]+)?|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\\.[0-9_]*|[-+]?\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN))$"
@@ -8775,7 +8775,7 @@ var require_float = __commonJS({
     function isFloat(object3) {
       return Object.prototype.toString.call(object3) === "[object Number]" && (object3 % 1 !== 0 || common.isNegativeZero(object3));
     }
-    module2.exports = new Type("tag:yaml.org,2002:float", {
+    module2.exports = new Type2("tag:yaml.org,2002:float", {
       kind: "scalar",
       resolve: resolveYamlFloat,
       construct: constructYamlFloat,
@@ -8790,8 +8790,8 @@ var require_float = __commonJS({
 var require_json = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/schema/json.js"(exports2, module2) {
     "use strict";
-    var Schema2 = require_schema();
-    module2.exports = new Schema2({
+    var Schema3 = require_schema();
+    module2.exports = new Schema3({
       include: [
         require_failsafe()
       ],
@@ -8809,8 +8809,8 @@ var require_json = __commonJS({
 var require_core = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/schema/core.js"(exports2, module2) {
     "use strict";
-    var Schema2 = require_schema();
-    module2.exports = new Schema2({
+    var Schema3 = require_schema();
+    module2.exports = new Schema3({
       include: [
         require_json()
       ]
@@ -8822,7 +8822,7 @@ var require_core = __commonJS({
 var require_timestamp = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/timestamp.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     var YAML_DATE_REGEXP = new RegExp(
       "^([0-9][0-9][0-9][0-9])-([0-9][0-9])-([0-9][0-9])$"
     );
@@ -8869,7 +8869,7 @@ var require_timestamp = __commonJS({
     function representYamlTimestamp(object3) {
       return object3.toISOString();
     }
-    module2.exports = new Type("tag:yaml.org,2002:timestamp", {
+    module2.exports = new Type2("tag:yaml.org,2002:timestamp", {
       kind: "scalar",
       resolve: resolveYamlTimestamp,
       construct: constructYamlTimestamp,
@@ -8883,11 +8883,11 @@ var require_timestamp = __commonJS({
 var require_merge = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/merge.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     function resolveYamlMerge(data) {
       return data === "<<" || data === null;
     }
-    module2.exports = new Type("tag:yaml.org,2002:merge", {
+    module2.exports = new Type2("tag:yaml.org,2002:merge", {
       kind: "scalar",
       resolve: resolveYamlMerge
     });
@@ -8905,7 +8905,7 @@ var require_binary = __commonJS({
     } catch (__) {
     }
     var _require;
-    var Type = require_type();
+    var Type2 = require_type();
     var BASE64_MAP = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\n\r";
     function resolveYamlBinary(data) {
       if (data === null) return false;
@@ -8977,7 +8977,7 @@ var require_binary = __commonJS({
     function isBinary(object3) {
       return NodeBuffer && NodeBuffer.isBuffer(object3);
     }
-    module2.exports = new Type("tag:yaml.org,2002:binary", {
+    module2.exports = new Type2("tag:yaml.org,2002:binary", {
       kind: "scalar",
       resolve: resolveYamlBinary,
       construct: constructYamlBinary,
@@ -8991,12 +8991,12 @@ var require_binary = __commonJS({
 var require_omap = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/omap.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     var _hasOwnProperty = Object.prototype.hasOwnProperty;
     var _toString = Object.prototype.toString;
     function resolveYamlOmap(data) {
       if (data === null) return true;
-      var objectKeys = [], index, length, pair, pairKey, pairHasKey, object3 = data;
+      var objectKeys = {}, index, length, pair, pairKey, pairHasKey, object3 = data;
       for (index = 0, length = object3.length; index < length; index += 1) {
         pair = object3[index];
         pairHasKey = false;
@@ -9008,15 +9008,15 @@ var require_omap = __commonJS({
           }
         }
         if (!pairHasKey) return false;
-        if (objectKeys.indexOf(pairKey) === -1) objectKeys.push(pairKey);
-        else return false;
+        if (_hasOwnProperty.call(objectKeys, pairKey)) return false;
+        Object.defineProperty(objectKeys, pairKey, { value: true });
       }
       return true;
     }
     function constructYamlOmap(data) {
       return data !== null ? data : [];
     }
-    module2.exports = new Type("tag:yaml.org,2002:omap", {
+    module2.exports = new Type2("tag:yaml.org,2002:omap", {
       kind: "sequence",
       resolve: resolveYamlOmap,
       construct: constructYamlOmap
@@ -9028,7 +9028,7 @@ var require_omap = __commonJS({
 var require_pairs = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/pairs.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     var _toString = Object.prototype.toString;
     function resolveYamlPairs(data) {
       if (data === null) return true;
@@ -9054,7 +9054,7 @@ var require_pairs = __commonJS({
       }
       return result;
     }
-    module2.exports = new Type("tag:yaml.org,2002:pairs", {
+    module2.exports = new Type2("tag:yaml.org,2002:pairs", {
       kind: "sequence",
       resolve: resolveYamlPairs,
       construct: constructYamlPairs
@@ -9066,7 +9066,7 @@ var require_pairs = __commonJS({
 var require_set = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/set.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     var _hasOwnProperty = Object.prototype.hasOwnProperty;
     function resolveYamlSet(data) {
       if (data === null) return true;
@@ -9081,7 +9081,7 @@ var require_set = __commonJS({
     function constructYamlSet(data) {
       return data !== null ? data : {};
     }
-    module2.exports = new Type("tag:yaml.org,2002:set", {
+    module2.exports = new Type2("tag:yaml.org,2002:set", {
       kind: "mapping",
       resolve: resolveYamlSet,
       construct: constructYamlSet
@@ -9093,8 +9093,8 @@ var require_set = __commonJS({
 var require_default_safe = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/schema/default_safe.js"(exports2, module2) {
     "use strict";
-    var Schema2 = require_schema();
-    module2.exports = new Schema2({
+    var Schema3 = require_schema();
+    module2.exports = new Schema3({
       include: [
         require_core()
       ],
@@ -9116,7 +9116,7 @@ var require_default_safe = __commonJS({
 var require_undefined = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/js/undefined.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     function resolveJavascriptUndefined() {
       return true;
     }
@@ -9129,7 +9129,7 @@ var require_undefined = __commonJS({
     function isUndefined(object3) {
       return typeof object3 === "undefined";
     }
-    module2.exports = new Type("tag:yaml.org,2002:js/undefined", {
+    module2.exports = new Type2("tag:yaml.org,2002:js/undefined", {
       kind: "scalar",
       resolve: resolveJavascriptUndefined,
       construct: constructJavascriptUndefined,
@@ -9143,7 +9143,7 @@ var require_undefined = __commonJS({
 var require_regexp = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/type/js/regexp.js"(exports2, module2) {
     "use strict";
-    var Type = require_type();
+    var Type2 = require_type();
     function resolveJavascriptRegExp(data) {
       if (data === null) return false;
       if (data.length === 0) return false;
@@ -9173,7 +9173,7 @@ var require_regexp = __commonJS({
     function isRegExp(object3) {
       return Object.prototype.toString.call(object3) === "[object RegExp]";
     }
-    module2.exports = new Type("tag:yaml.org,2002:js/regexp", {
+    module2.exports = new Type2("tag:yaml.org,2002:js/regexp", {
       kind: "scalar",
       resolve: resolveJavascriptRegExp,
       construct: constructJavascriptRegExp,
@@ -9195,7 +9195,7 @@ var require_function = __commonJS({
       if (typeof window !== "undefined") esprima = window.esprima;
     }
     var _require;
-    var Type = require_type();
+    var Type2 = require_type();
     function resolveJavascriptFunction(data) {
       if (data === null) return false;
       try {
@@ -9228,7 +9228,7 @@ var require_function = __commonJS({
     function isFunction(object3) {
       return Object.prototype.toString.call(object3) === "[object Function]";
     }
-    module2.exports = new Type("tag:yaml.org,2002:js/function", {
+    module2.exports = new Type2("tag:yaml.org,2002:js/function", {
       kind: "scalar",
       resolve: resolveJavascriptFunction,
       construct: constructJavascriptFunction,
@@ -9242,8 +9242,8 @@ var require_function = __commonJS({
 var require_default_full = __commonJS({
   "node_modules/js-yaml/lib/js-yaml/schema/default_full.js"(exports2, module2) {
     "use strict";
-    var Schema2 = require_schema();
-    module2.exports = Schema2.DEFAULT = new Schema2({
+    var Schema3 = require_schema();
+    module2.exports = Schema3.DEFAULT = new Schema3({
       include: [
         require_default_safe()
       ],
@@ -9263,7 +9263,7 @@ var require_loader = __commonJS({
     var common = require_common();
     var YAMLException = require_exception();
     var Mark = require_mark();
-    var DEFAULT_SAFE_SCHEMA = require_default_safe();
+    var DEFAULT_SAFE_SCHEMA2 = require_default_safe();
     var DEFAULT_FULL_SCHEMA = require_default_full();
     var _hasOwnProperty = Object.prototype.hasOwnProperty;
     var CONTEXT_FLOW_IN = 1;
@@ -9273,6 +9273,8 @@ var require_loader = __commonJS({
     var CHOMPING_CLIP = 1;
     var CHOMPING_STRIP = 2;
     var CHOMPING_KEEP = 3;
+    var MAX_SEQ_KEY_ITEMS = 20;
+    var MAX_SEQ_KEY_LENGTH = 256;
     var PATTERN_NON_PRINTABLE = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x84\x86-\x9F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF]/;
     var PATTERN_NON_ASCII_LINE_BREAKS = /[\x85\u2028\u2029]/;
     var PATTERN_FLOW_INDICATORS = /[,\[\]\{\}]/;
@@ -9446,45 +9448,73 @@ var require_loader = __commonJS({
         state.result += _result;
       }
     }
+    function chargeMergeWork(state) {
+      state.totalMergeKeys += 1;
+      if (state.maxTotalMergeKeys !== -1 && state.totalMergeKeys > state.maxTotalMergeKeys) {
+        throwError(state, "merge keys exceeded maxTotalMergeKeys (" + state.maxTotalMergeKeys + ")");
+      }
+    }
     function mergeMappings(state, destination, source, overridableKeys) {
       var sourceKeys, key, index, quantity;
       if (!common.isObject(source)) {
         throwError(state, "cannot merge mappings; the provided source object is unacceptable");
       }
+      chargeMergeWork(state);
       sourceKeys = Object.keys(source);
       for (index = 0, quantity = sourceKeys.length; index < quantity; index += 1) {
         key = sourceKeys[index];
-        if (state.maxTotalMergeKeys !== -1 && ++state.totalMergeKeys > state.maxTotalMergeKeys) {
-          throwError(state, "merge keys exceeded maxTotalMergeKeys (" + state.maxTotalMergeKeys + ")");
-        }
+        chargeMergeWork(state);
         if (!_hasOwnProperty.call(destination, key)) {
           setProperty(destination, key, source[key]);
           overridableKeys[key] = true;
         }
       }
     }
-    function storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, valueNode, startLine, startPos) {
-      var index, quantity;
-      if (Array.isArray(keyNode)) {
-        keyNode = Array.prototype.slice.call(keyNode);
-        for (index = 0, quantity = keyNode.length; index < quantity; index += 1) {
-          if (Array.isArray(keyNode[index])) {
-            throwError(state, "nested arrays are not supported inside keys");
+    function normalizeKey(key) {
+      var result, index, item, remaining, cls, part;
+      if (Array.isArray(key)) {
+        result = "";
+        for (index = 0; index < key.length; index += 1) {
+          if (index === MAX_SEQ_KEY_ITEMS || result.length === MAX_SEQ_KEY_LENGTH) return result + "...";
+          item = key[index];
+          if (Array.isArray(item)) return null;
+          if (index > 0) result += ",";
+          remaining = MAX_SEQ_KEY_LENGTH - result.length;
+          if (item === null || typeof item === "undefined") {
+            item = "";
+          } else if (typeof item === "object") {
+            cls = _class(item);
+            if (cls === "[object Object]") item = "[object Object]";
+            else if (cls === "[object Uint8Array]") item = "[Binary]";
           }
-          if (typeof keyNode === "object" && _class(keyNode[index]) === "[object Object]") {
-            keyNode[index] = "[object Object]";
-          }
+          part = String(item);
+          if (part.length > remaining) return result + part.slice(0, remaining) + "...";
+          result += part;
         }
+        return result;
       }
-      if (typeof keyNode === "object" && _class(keyNode) === "[object Object]") {
-        keyNode = "[object Object]";
+      if (typeof key === "object" && key !== null) {
+        cls = _class(key);
+        if (cls === "[object Object]") return "[object Object]";
+        if (cls === "[object Uint8Array]") return null;
       }
-      keyNode = String(keyNode);
+      return String(key);
+    }
+    function storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, valueNode, startLine, startPos) {
+      var index, quantity, normalizedKey;
+      normalizedKey = normalizeKey(keyNode);
+      if (normalizedKey === null) {
+        throwError(state, Array.isArray(keyNode) ? "nested arrays are not supported inside keys" : "binary keys are not supported");
+      }
+      keyNode = normalizedKey;
       if (_result === null) {
         _result = {};
       }
       if (keyTag === "tag:yaml.org,2002:merge") {
         if (Array.isArray(valueNode)) {
+          if (valueNode.length > 100) {
+            throwError(state, "abnormal merge sequence size");
+          }
           for (index = 0, quantity = valueNode.length; index < quantity; index += 1) {
             mergeMappings(state, _result, valueNode[index], overridableKeys);
           }
@@ -10368,15 +10398,15 @@ var require_loader = __commonJS({
         options2 = iterator;
         iterator = null;
       }
-      return loadAll(input, iterator, common.extend({ schema: DEFAULT_SAFE_SCHEMA }, options2));
+      return loadAll(input, iterator, common.extend({ schema: DEFAULT_SAFE_SCHEMA2 }, options2));
     }
-    function safeLoad(input, options2) {
-      return load(input, common.extend({ schema: DEFAULT_SAFE_SCHEMA }, options2));
+    function safeLoad2(input, options2) {
+      return load(input, common.extend({ schema: DEFAULT_SAFE_SCHEMA2 }, options2));
     }
     module2.exports.loadAll = loadAll;
     module2.exports.load = load;
     module2.exports.safeLoadAll = safeLoadAll;
-    module2.exports.safeLoad = safeLoad;
+    module2.exports.safeLoad = safeLoad2;
   }
 });
 
@@ -10387,7 +10417,7 @@ var require_dumper = __commonJS({
     var common = require_common();
     var YAMLException = require_exception();
     var DEFAULT_FULL_SCHEMA = require_default_full();
-    var DEFAULT_SAFE_SCHEMA = require_default_safe();
+    var DEFAULT_SAFE_SCHEMA2 = require_default_safe();
     var _toString = Object.prototype.toString;
     var _hasOwnProperty = Object.prototype.hasOwnProperty;
     var CHAR_TAB = 9;
@@ -10920,11 +10950,11 @@ var require_dumper = __commonJS({
       if (writeNode(state, 0, input, true, true)) return state.dump + "\n";
       return "";
     }
-    function safeDump(input, options2) {
-      return dump(input, common.extend({ schema: DEFAULT_SAFE_SCHEMA }, options2));
+    function safeDump2(input, options2) {
+      return dump(input, common.extend({ schema: DEFAULT_SAFE_SCHEMA2 }, options2));
     }
     module2.exports.dump = dump;
-    module2.exports.safeDump = safeDump;
+    module2.exports.safeDump = safeDump2;
   }
 });
 
@@ -13449,8 +13479,8 @@ var require_YAMLMap = __commonJS({
        * @param {Class} Type - If set, forces the returned collection type
        * @returns Instance of Type, Map, or Object
        */
-      toJSON(_2, ctx, Type) {
-        const map2 = Type ? new Type() : ctx?.mapAsMap ? /* @__PURE__ */ new Map() : {};
+      toJSON(_2, ctx, Type2) {
+        const map2 = Type2 ? new Type2() : ctx?.mapAsMap ? /* @__PURE__ */ new Map() : {};
         if (ctx?.onCreate)
           ctx.onCreate(map2);
         for (const item of this.items)
@@ -14621,7 +14651,7 @@ var require_Schema = __commonJS({
     var string3 = require_string();
     var tags = require_tags();
     var sortMapEntriesByKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
-    var Schema2 = class _Schema {
+    var Schema3 = class _Schema {
       constructor({ compat, customTags, merge: merge2, resolveKnownTags, schema, sortMapEntries, toStringDefaults }) {
         this.compat = Array.isArray(compat) ? tags.getTags(compat, "compat") : compat ? tags.getTags(null, compat) : null;
         this.name = typeof schema === "string" && schema || "core";
@@ -14639,7 +14669,7 @@ var require_Schema = __commonJS({
         return copy;
       }
     };
-    exports2.Schema = Schema2;
+    exports2.Schema = Schema3;
   }
 });
 
@@ -14732,7 +14762,7 @@ var require_Document = __commonJS({
     var identity = require_identity();
     var Pair = require_Pair();
     var toJS = require_toJS();
-    var Schema2 = require_Schema();
+    var Schema3 = require_Schema();
     var stringifyDocument = require_stringifyDocument();
     var anchors = require_anchors();
     var applyReviver = require_applyReviver();
@@ -14983,7 +15013,7 @@ var require_Document = __commonJS({
         if (options2.schema instanceof Object)
           this.schema = options2.schema;
         else if (opt)
-          this.schema = new Schema2.Schema(Object.assign(opt, options2));
+          this.schema = new Schema3.Schema(Object.assign(opt, options2));
         else
           throw new Error(`With a null YAML version, the { schema: Schema } option is required`);
       }
@@ -18647,7 +18677,7 @@ var require_dist = __commonJS({
     "use strict";
     var composer = require_composer();
     var Document = require_Document();
-    var Schema2 = require_Schema();
+    var Schema3 = require_Schema();
     var errors = require_errors();
     var Alias = require_Alias();
     var identity = require_identity();
@@ -18663,7 +18693,7 @@ var require_dist = __commonJS({
     var visit = require_visit();
     exports2.Composer = composer.Composer;
     exports2.Document = Document.Document;
-    exports2.Schema = Schema2.Schema;
+    exports2.Schema = Schema3.Schema;
     exports2.YAMLError = errors.YAMLError;
     exports2.YAMLParseError = errors.YAMLParseError;
     exports2.YAMLWarning = errors.YAMLWarning;
@@ -18697,13 +18727,13 @@ var require_dist = __commonJS({
 function refuseJavaScript() {
   throw new Error("JavaScript frontmatter is not supported. Use YAML.");
 }
-function parseFrontmatter(noteContent) {
-  const { data, content, language } = (0, import_gray_matter.default)(noteContent, PARSE_OPTIONS);
+function parseFrontmatter(noteContent, options2 = PARSE_OPTIONS) {
+  const { data, content, language } = (0, import_gray_matter.default)(noteContent, options2);
   if (/^(js|javascript)$/i.test(language)) refuseJavaScript();
   return { data, body: content };
 }
-function formatEntry(key, value) {
-  return import_gray_matter.default.stringify({ content: "" }, { [key]: value }).replace(/^---\n/, "").replace(/\n---\n*$/, "");
+function formatYaml(data) {
+  return (0, import_js_yaml.safeDump)(data, { schema: DATES_AS_TEXT, lineWidth: -1 });
 }
 function findEntries(block) {
   const entries = /* @__PURE__ */ new Map();
@@ -18720,7 +18750,7 @@ function findEntries(block) {
 function setKeysInBlock(block, changes, eol) {
   const entries = findEntries(block);
   const edits = changes.map(([key, value]) => {
-    const text = formatEntry(key, value).replace(/\n/g, eol);
+    const text = formatYaml({ [key]: value }).slice(0, -1).replace(/\n/g, eol);
     const entry = entries.get(key);
     return entry ? { ...entry, text } : { start: block.length, end: block.length, text: eol + text };
   });
@@ -18741,30 +18771,47 @@ function editInPlace(noteContent, changes, expected) {
   const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, eol);
   const edited = noteContent.slice(0, start) + block + noteContent.slice(blockEnd);
   try {
-    return (0, import_node_util.isDeepStrictEqual)(parseFrontmatter(edited), expected) ? edited : null;
+    return (0, import_node_util.isDeepStrictEqual)(parseFrontmatter(edited, UPDATE_OPTIONS), expected) ? edited : null;
   } catch {
     return null;
   }
 }
 function updateFrontmatter(noteContent, changes) {
-  const { data, body } = parseFrontmatter(noteContent);
+  const { data, body } = parseFrontmatter(noteContent, UPDATE_OPTIONS);
   if (Object.prototype.toString.call(data) !== "[object Object]") {
     throw new Error("Frontmatter must be key-value pairs to be updated.");
   }
   const changed = changes.filter(([key, value]) => !(0, import_node_util.isDeepStrictEqual)(data[key], value));
   for (const [key, value] of changed) data[key] = value;
+  if (changed.length === 0) return noteContent;
   const edited = editInPlace(noteContent, changed, { data, body });
-  if (edited !== null) return edited;
-  return import_gray_matter.default.stringify({ content: body }, data);
+  return edited ?? `---
+${formatYaml(data)}---
+${body.endsWith("\n") ? body : `${body}
+`}`;
 }
-var import_node_util, import_gray_matter, import_yaml, PARSE_OPTIONS;
+var import_node_util, import_gray_matter, import_js_yaml, import_yaml, PARSE_OPTIONS, DATES_AS_TEXT, UPDATE_OPTIONS;
 var init_frontmatter = __esm({
   "src/frontmatter.ts"() {
     "use strict";
     import_node_util = require("node:util");
     import_gray_matter = __toESM(require_gray_matter());
+    import_js_yaml = __toESM(require_js_yaml2());
     import_yaml = __toESM(require_dist());
     PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
+    DATES_AS_TEXT = new import_js_yaml.Schema({
+      include: [import_js_yaml.DEFAULT_SAFE_SCHEMA],
+      implicit: [new import_js_yaml.Type("tag:yaml.org,2002:timestamp", { kind: "scalar", resolve: () => false })]
+    });
+    UPDATE_OPTIONS = {
+      engines: {
+        ...PARSE_OPTIONS.engines,
+        // gray-matter leaves out the newline before the closing `---`. Without it,
+        // a last value that ends in blank lines reads back one line short.
+        yaml: (text) => (0, import_js_yaml.safeLoad)(`${text}
+`, { schema: DATES_AS_TEXT })
+      }
+    };
   }
 });
 
@@ -34835,14 +34882,14 @@ var require_util = __commonJS({
       });
     }
     exports2.useFunc = useFunc;
-    var Type;
-    (function(Type2) {
-      Type2[Type2["Num"] = 0] = "Num";
-      Type2[Type2["Str"] = 1] = "Str";
-    })(Type || (exports2.Type = Type = {}));
+    var Type2;
+    (function(Type3) {
+      Type3[Type3["Num"] = 0] = "Num";
+      Type3[Type3["Str"] = 1] = "Str";
+    })(Type2 || (exports2.Type = Type2 = {}));
     function getErrorPath(dataProp, dataPropType, jsPropertySyntax) {
       if (dataProp instanceof codegen_1.Name) {
-        const isNumber = dataPropType === Type.Num;
+        const isNumber = dataPropType === Type2.Num;
         return jsPropertySyntax ? isNumber ? (0, codegen_1._)`"[" + ${dataProp} + "]"` : (0, codegen_1._)`"['" + ${dataProp} + "']"` : isNumber ? (0, codegen_1._)`"/" + ${dataProp}` : (0, codegen_1._)`"/" + ${dataProp}.replace(/~/g, "~0").replace(/\\//g, "~1")`;
       }
       return jsPropertySyntax ? (0, codegen_1.getProperty)(dataProp).toString() : "/" + escapeJsonPointer(dataProp);

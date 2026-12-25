@@ -340,6 +340,26 @@ describe('applyFrontmatterUpdate', () => {
       expect(updated).toBe(note(['tags: x', 'date: 2026-11-10']));
     });
 
+    it('when a date is set', () => {
+      const updated = applyFrontmatterUpdate(note(lines), { key: 'date', value: '2026-11-11' });
+      expect(updated).toBe(note(replaced('date: 2026-11-10', 'date: 2026-11-11')));
+    });
+
+    it.each([
+      ['a long line ending in a space', `${'long line '.repeat(15)}end `],
+      ['lines ending in a space', 'first \nsecond '],
+      ['lines ending in blank lines', 'first\nsecond\n\n'],
+    ])('when the new value is %s', (_kind, value) => {
+      const updated = applyFrontmatterUpdate(note(['status: todo', 'date: 2026-11-10']), { updates: { status: value } });
+      expect(matter(updated, {}).data.status).toBe(value);
+      expect(updated.endsWith(note(['date: 2026-11-10']).replace('---', ''))).toBe(true);
+    });
+
+    it('when a value ending in blank lines is added last', () => {
+      const updated = applyFrontmatterUpdate(note(lines), { updates: { summary2: 'first\n\n' } });
+      expect(updated).toBe(note([...lines, 'summary2: |+', '  first', '']));
+    });
+
     // Parsing the block again for every key took 7 seconds here, past the test timeout.
     it('when a batch changes hundreds of keys', () => {
       const keys = Array.from({ length: 800 }, (_, index) => `key${index}`);
@@ -365,6 +385,14 @@ describe('applyFrontmatterUpdate', () => {
     const updated = applyFrontmatterUpdate(`---\n${block}\n---\nBody\n`, { updates });
     expect(matter(updated, {}).data).toEqual(expected);
     expect(updated.endsWith('\n---\nBody\n')).toBe(true);
+  });
+
+  it('keeps dates and merged keys when it rewrites the whole block', () => {
+    const block = 'status: &state todo\nprevious: *state\ndate: 2026-11-10\ntime: 2026-11-10T09:30:00\nowner:\n  <<: {name: sam}\n  due: 2026-12-01';
+    const updated = applyFrontmatterUpdate(`---\n${block}\n---\nBody\n`, { key: 'status', value: 'done' });
+    expect(updated).toBe(
+      '---\nstatus: done\nprevious: todo\ndate: 2026-11-10\ntime: \'2026-11-10T09:30:00\'\nowner:\n  name: sam\n  due: 2026-12-01\n---\nBody\n',
+    );
   });
 
   it('does not carry updates over to another note with identical content', () => {

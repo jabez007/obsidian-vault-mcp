@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import matter from 'gray-matter';
+import { DEFAULT_SAFE_SCHEMA, safeDump, safeLoad, Schema, Type } from 'js-yaml';
 import { isMap, isNode, isScalar, parseDocument } from 'yaml';
 
 function refuseJavaScript(): never {
@@ -16,6 +17,22 @@ function refuseJavaScript(): never {
 // returns empty data the next time.
 const PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
 
+// js-yaml reads a bare date as a Date and writes it back as a full timestamp.
+// Updates use this schema, which replaces the timestamp type with one that
+// never matches, so a date is read and written as the text in the note.
+const DATES_AS_TEXT = new Schema({
+  include: [DEFAULT_SAFE_SCHEMA],
+  implicit: [new Type('tag:yaml.org,2002:timestamp', { kind: 'scalar', resolve: () => false })],
+});
+const UPDATE_OPTIONS = {
+  engines: {
+    ...PARSE_OPTIONS.engines,
+    // gray-matter leaves out the newline before the closing `---`. Without it,
+    // a last value that ends in blank lines reads back one line short.
+    yaml: (text: string) => safeLoad(`${text}\n`, { schema: DATES_AS_TEXT }) as object,
+  },
+};
+
 /**
  * Split a note into its frontmatter data and body. Throws if the frontmatter is invalid.
  *
@@ -23,16 +40,23 @@ const PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
  * any text between two `---` rules. Such notes must still be indexed, so
  * callers that write `data` back have to check it.
  */
-export function parseFrontmatter(noteContent: string): { data: Record<string, unknown>; body: string } {
-  const { data, content, language } = matter(noteContent, PARSE_OPTIONS);
+export function parseFrontmatter(
+  noteContent: string,
+  options: typeof PARSE_OPTIONS = PARSE_OPTIONS,
+): { data: Record<string, unknown>; body: string } {
+  const { data, content, language } = matter(noteContent, options);
   // gray-matter skips the engine when the block is empty or has only comments.
   if (/^(js|javascript)$/i.test(language)) refuseJavaScript();
   return { data, body: content };
 }
 
-/** Format one key and its value as YAML lines, without a final newline. */
-function formatEntry(key: string, value: unknown): string {
-  return matter.stringify({ content: '' }, { [key]: value }).replace(/^---\n/, '').replace(/\n---\n*$/, '');
+/**
+ * Format keys and values as YAML lines, with a final newline. gray-matter's
+ * own stringify trims its output, which drops a space at the end of the last
+ * value, and js-yaml's default line wrapping can drop one too.
+ */
+function formatYaml(data: Record<string, unknown>): string {
+  return safeDump(data, { schema: DATES_AS_TEXT, lineWidth: -1 });
 }
 
 /** Find where each key and its value sit in a YAML block. A comment after the value is left out. */
@@ -55,7 +79,7 @@ function findEntries(block: string): Map<unknown, { start: number; end: number }
 function setKeysInBlock(block: string, changes: [key: string, value: unknown][], eol: string): string {
   const entries = findEntries(block);
   const edits = changes.map(([key, value]) => {
-    const text = formatEntry(key, value).replace(/\n/g, eol);
+    const text = formatYaml({ [key]: value }).slice(0, -1).replace(/\n/g, eol);
     const entry = entries.get(key);
     return entry ? { ...entry, text } : { start: block.length, end: block.length, text: eol + text };
   });
@@ -90,7 +114,7 @@ function editInPlace(
 
   const edited = noteContent.slice(0, start) + block + noteContent.slice(blockEnd);
   try {
-    return isDeepStrictEqual(parseFrontmatter(edited), expected) ? edited : null;
+    return isDeepStrictEqual(parseFrontmatter(edited, UPDATE_OPTIONS), expected) ? edited : null;
   } catch {
     return null;
   }
@@ -101,22 +125,17 @@ function editInPlace(
  * frontmatter is invalid or is not key-value pairs.
  *
  * Other keys keep their text when possible. The fallback rewrites the whole
- * block, which keeps the values but changes formatting and writes dates as
- * timestamps.
+ * block, which keeps the values but changes quotes, comments, and layout.
  */
 export function updateFrontmatter(noteContent: string, changes: [key: string, value: unknown][]): string {
-  const { data, body } = parseFrontmatter(noteContent);
+  const { data, body } = parseFrontmatter(noteContent, UPDATE_OPTIONS);
   if (Object.prototype.toString.call(data) !== '[object Object]') {
     throw new Error('Frontmatter must be key-value pairs to be updated.');
   }
   const changed = changes.filter(([key, value]) => !isDeepStrictEqual(data[key], value));
   for (const [key, value] of changed) data[key] = value;
+  if (changed.length === 0) return noteContent;
 
   const edited = editInPlace(noteContent, changed, { data, body });
-  if (edited !== null) return edited;
-
-  // The body goes in as an object because gray-matter parses a string argument
-  // as a whole note, with its default engines, and merges any leading block
-  // into the frontmatter.
-  return matter.stringify({ content: body }, data);
+  return edited ?? `---\n${formatYaml(data)}---\n${body.endsWith('\n') ? body : `${body}\n`}`;
 }
