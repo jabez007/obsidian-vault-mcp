@@ -345,6 +345,19 @@ describe('applyFrontmatterUpdate', () => {
       expect(updated).toBe(note(replaced('date: 2026-11-10', 'date: 2026-11-11')));
     });
 
+    it('when dates are set inside a list and an object', () => {
+      const updated = applyFrontmatterUpdate(note(lines), { updates: { seen: ['2026-11-11'], due: { by: '2026-11-12T10:00:00Z' } } });
+      expect(updated).toBe(note([...lines, 'seen:', '  - 2026-11-11', 'due:', '  by: 2026-11-12T10:00:00Z']));
+    });
+
+    // Comparing every path through these aliases would double the time at each level.
+    it('when another key has nested aliases', () => {
+      const levels = Array.from({ length: 40 }, (_, index) => `v${index + 1}: &v${index + 1} [*v${index}, *v${index}]`);
+      const block = ['v0: &v0 [a, b]', ...levels];
+      const updated = applyFrontmatterUpdate(note(['status: todo', ...block]), { key: 'status', value: 'done' });
+      expect(updated).toBe(note(['status: done', ...block]));
+    });
+
     it.each([
       ['a long line ending in a space', `${'long line '.repeat(15)}end `],
       ['lines ending in a space', 'first \nsecond '],
@@ -388,11 +401,17 @@ describe('applyFrontmatterUpdate', () => {
   });
 
   it('keeps dates and merged keys when it rewrites the whole block', () => {
-    const block = 'status: &state todo\nprevious: *state\ndate: 2026-11-10\ntime: 2026-11-10T09:30:00\nowner:\n  <<: {name: sam}\n  due: 2026-12-01';
+    const block = 'status: &state todo\nprevious: *state\ndate: 2026-11-10\nquoted: \'2026-11-10\'\ntime: 2026-11-10T09:30:00\nowner:\n  <<: {name: sam}\n  due: 2026-12-01';
     const updated = applyFrontmatterUpdate(`---\n${block}\n---\nBody\n`, { key: 'status', value: 'done' });
     expect(updated).toBe(
-      '---\nstatus: done\nprevious: todo\ndate: 2026-11-10\ntime: \'2026-11-10T09:30:00\'\nowner:\n  name: sam\n  due: 2026-12-01\n---\nBody\n',
+      '---\nstatus: done\nprevious: todo\ndate: 2026-11-10\nquoted: \'2026-11-10\'\ntime: 2026-11-10T09:30:00\nowner:\n  name: sam\n  due: 2026-12-01\n---\nBody\n',
     );
+  });
+
+  it.each([['LF', '\n'], ['CRLF', '\r\n']])('keeps %s line endings and the body when it rewrites the whole block', (_name, eol) => {
+    const note = ['---', 'status: &state todo', 'previous: *state', '---', 'Body without a final newline'].join(eol);
+    expect(applyFrontmatterUpdate(note, { key: 'status', value: 'done' }))
+      .toBe(['---', 'status: done', 'previous: todo', '---', 'Body without a final newline'].join(eol));
   });
 
   it('accepts dates with an explicit timestamp tag', () => {

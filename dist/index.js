@@ -18735,6 +18735,15 @@ function parseFrontmatter(noteContent, options2 = PARSE_OPTIONS) {
 function formatYaml(data) {
   return (0, import_js_yaml.safeDump)(data, { schema: DATES_AS_TEXT, lineWidth: -1 });
 }
+function markDates(value) {
+  if (typeof value === "string") return DATE_PATTERN.test(value) ? new BareDate(value) : value;
+  if (Array.isArray(value)) return value.map(markDates);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, markDates(item)]));
+}
+function lineEnding(noteContent) {
+  return /\r?\n/.exec(noteContent)?.[0] ?? "\n";
+}
 function findEntries(block) {
   const entries = /* @__PURE__ */ new Map();
   const { contents } = (0, import_yaml.parseDocument)(block, { schema: "failsafe" });
@@ -18766,12 +18775,12 @@ function editInPlace(noteContent, changes, expected) {
   const start = /^\uFEFF?---(?!-).*/.exec(noteContent)?.[0].length;
   const end = start === void 0 ? -1 : noteContent.indexOf("\n---", start);
   if (end === -1) return null;
-  const eol = noteContent.startsWith("\r\n", start) ? "\r\n" : "\n";
   const blockEnd = noteContent[end - 1] === "\r" ? end - 1 : end;
-  const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, eol);
+  const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, lineEnding(noteContent));
   const edited = noteContent.slice(0, start) + block + noteContent.slice(blockEnd);
   try {
-    return (0, import_node_util.isDeepStrictEqual)(parseFrontmatter(edited, UPDATE_OPTIONS), expected) ? edited : null;
+    const { data, body } = parseFrontmatter(edited, UPDATE_OPTIONS);
+    return body === expected.body && formatYaml(data) === formatYaml(expected.data) ? edited : null;
   } catch {
     return null;
   }
@@ -18781,16 +18790,14 @@ function updateFrontmatter(noteContent, changes) {
   if (Object.prototype.toString.call(data) !== "[object Object]") {
     throw new Error("Frontmatter must be key-value pairs to be updated.");
   }
-  const changed = changes.filter(([key, value]) => !(0, import_node_util.isDeepStrictEqual)(data[key], value));
+  const changed = changes.map(([key, value]) => [key, markDates(value)]).filter(([key, value]) => !(0, import_node_util.isDeepStrictEqual)(data[key], value));
   for (const [key, value] of changed) data[key] = value;
   if (changed.length === 0) return noteContent;
-  const edited = editInPlace(noteContent, changed, { data, body });
-  return edited ?? `---
+  return editInPlace(noteContent, changed, { data, body }) ?? `---
 ${formatYaml(data)}---
-${body.endsWith("\n") ? body : `${body}
-`}`;
+`.replace(/\n/g, lineEnding(noteContent)) + body;
 }
-var import_node_util, import_gray_matter, import_js_yaml, import_yaml, PARSE_OPTIONS, TIMESTAMP_TAG, DATES_AS_TEXT, UPDATE_OPTIONS;
+var import_node_util, import_gray_matter, import_js_yaml, import_yaml, PARSE_OPTIONS, BareDate, DATE_PATTERN, DATES_AS_TEXT, UPDATE_OPTIONS;
 var init_frontmatter = __esm({
   "src/frontmatter.ts"() {
     "use strict";
@@ -18799,11 +18806,18 @@ var init_frontmatter = __esm({
     import_js_yaml = __toESM(require_js_yaml2());
     import_yaml = __toESM(require_dist());
     PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
-    TIMESTAMP_TAG = "tag:yaml.org,2002:timestamp";
+    BareDate = class extends String {
+    };
+    DATE_PATTERN = /^\d{4}-(\d\d-\d\d|\d\d?-\d\d?([Tt]|[ \t]+)\d\d?:\d\d:\d\d(\.\d*)?([ \t]*(Z|[-+]\d\d?(:\d\d)?))?)$/;
     DATES_AS_TEXT = new import_js_yaml.Schema({
       include: [import_js_yaml.DEFAULT_SAFE_SCHEMA],
-      implicit: [new import_js_yaml.Type(TIMESTAMP_TAG, { kind: "scalar", resolve: () => false })],
-      explicit: [new import_js_yaml.Type(TIMESTAMP_TAG, { kind: "scalar" })]
+      implicit: [new import_js_yaml.Type("tag:yaml.org,2002:timestamp", {
+        kind: "scalar",
+        resolve: (text) => DATE_PATTERN.test(text),
+        construct: (text) => new BareDate(text),
+        predicate: (value) => value instanceof BareDate,
+        represent: String
+      })]
     });
     UPDATE_OPTIONS = {
       engines: {

@@ -17,15 +17,23 @@ function refuseJavaScript(): never {
 // returns empty data the next time.
 const PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
 
+/** The text of a date or timestamp that is written without quotes. */
+class BareDate extends String {}
+
+// The dates and timestamps that js-yaml recognizes.
+const DATE_PATTERN = /^\d{4}-(\d\d-\d\d|\d\d?-\d\d?([Tt]|[ \t]+)\d\d?:\d\d:\d\d(\.\d*)?([ \t]*(Z|[-+]\d\d?(:\d\d)?))?)$/;
+
 // js-yaml reads a bare date as a Date and writes it back as a full timestamp.
-// Updates use this schema to read and write a date as the text in the note.
-// The implicit type never matches, so a bare date is plain text. The explicit
-// type keeps the text of a value tagged with `!!timestamp`.
-const TIMESTAMP_TAG = 'tag:yaml.org,2002:timestamp';
+// Updates use this schema, which keeps the text and leaves quoted dates quoted.
 const DATES_AS_TEXT = new Schema({
   include: [DEFAULT_SAFE_SCHEMA],
-  implicit: [new Type(TIMESTAMP_TAG, { kind: 'scalar', resolve: () => false })],
-  explicit: [new Type(TIMESTAMP_TAG, { kind: 'scalar' })],
+  implicit: [new Type('tag:yaml.org,2002:timestamp', {
+    kind: 'scalar',
+    resolve: (text: string) => DATE_PATTERN.test(text),
+    construct: (text: string) => new BareDate(text),
+    predicate: value => value instanceof BareDate,
+    represent: String,
+  })],
 });
 const UPDATE_OPTIONS = {
   engines: {
@@ -60,6 +68,19 @@ export function parseFrontmatter(
  */
 function formatYaml(data: Record<string, unknown>): string {
   return safeDump(data, { schema: DATES_AS_TEXT, lineWidth: -1 });
+}
+
+/** Mark every date in a new value, so that it is written without quotes. */
+function markDates(value: unknown): unknown {
+  if (typeof value === 'string') return DATE_PATTERN.test(value) ? new BareDate(value) : value;
+  if (Array.isArray(value)) return value.map(markDates);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, markDates(item)]));
+}
+
+/** Find the line ending of a note from its first line. */
+function lineEnding(noteContent: string): string {
+  return /\r?\n/.exec(noteContent)?.[0] ?? '\n';
 }
 
 /** Find where each key and its value sit in a YAML block. A comment after the value is left out. */
@@ -111,13 +132,15 @@ function editInPlace(
   const end = start === undefined ? -1 : noteContent.indexOf('\n---', start);
   if (end === -1) return null;
 
-  const eol = noteContent.startsWith('\r\n', start) ? '\r\n' : '\n';
   const blockEnd = noteContent[end - 1] === '\r' ? end - 1 : end;
-  const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, eol);
+  const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, lineEnding(noteContent));
 
   const edited = noteContent.slice(0, start) + block + noteContent.slice(blockEnd);
   try {
-    return isDeepStrictEqual(parseFrontmatter(edited, UPDATE_OPTIONS), expected) ? edited : null;
+    const { data, body } = parseFrontmatter(edited, UPDATE_OPTIONS);
+    // Compare the data as YAML, which writes an aliased value once. Comparing
+    // the objects follows every alias, so nested aliases can take forever.
+    return body === expected.body && formatYaml(data) === formatYaml(expected.data) ? edited : null;
   } catch {
     return null;
   }
@@ -128,17 +151,19 @@ function editInPlace(
  * frontmatter is invalid or is not key-value pairs.
  *
  * Other keys keep their text when possible. The fallback rewrites the whole
- * block, which keeps the values but changes quotes, comments, and layout.
+ * block, which keeps the values but changes comments, layout, and some quotes.
  */
 export function updateFrontmatter(noteContent: string, changes: [key: string, value: unknown][]): string {
   const { data, body } = parseFrontmatter(noteContent, UPDATE_OPTIONS);
   if (Object.prototype.toString.call(data) !== '[object Object]') {
     throw new Error('Frontmatter must be key-value pairs to be updated.');
   }
-  const changed = changes.filter(([key, value]) => !isDeepStrictEqual(data[key], value));
+  const changed = changes
+    .map(([key, value]): [string, unknown] => [key, markDates(value)])
+    .filter(([key, value]) => !isDeepStrictEqual(data[key], value));
   for (const [key, value] of changed) data[key] = value;
   if (changed.length === 0) return noteContent;
 
-  const edited = editInPlace(noteContent, changed, { data, body });
-  return edited ?? `---\n${formatYaml(data)}---\n${body.endsWith('\n') ? body : `${body}\n`}`;
+  return editInPlace(noteContent, changed, { data, body })
+    ?? `---\n${formatYaml(data)}---\n`.replace(/\n/g, lineEnding(noteContent)) + body;
 }
