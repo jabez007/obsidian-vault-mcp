@@ -18771,10 +18771,15 @@ function setKeysInBlock(block, changes, eol) {
   }
   return edited + block.slice(position);
 }
-function editInPlace(noteContent, changes, expected) {
+function findBlock(noteContent) {
   const start = /^\uFEFF?---(?!-).*/.exec(noteContent)?.[0].length;
   const end = start === void 0 ? -1 : noteContent.indexOf("\n---", start);
-  if (end === -1) return null;
+  return start === void 0 || end === -1 ? null : { start, end };
+}
+function editInPlace(noteContent, changes, expected) {
+  const range = findBlock(noteContent);
+  if (!range) return null;
+  const { start, end } = range;
   const blockEnd = noteContent[end - 1] === "\r" ? end - 1 : end;
   const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, lineEnding(noteContent));
   const edited = noteContent.slice(0, start) + block + noteContent.slice(blockEnd);

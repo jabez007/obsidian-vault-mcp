@@ -117,6 +117,13 @@ function setKeysInBlock(block: string, changes: [key: string, value: unknown][],
   return edited + block.slice(position);
 }
 
+/** Find the text between the opening and closing `---` lines, or null if there is no closed block. */
+function findBlock(noteContent: string): { start: number; end: number } | null {
+  const start = /^\uFEFF?---(?!-).*/.exec(noteContent)?.[0].length;
+  const end = start === undefined ? -1 : noteContent.indexOf('\n---', start);
+  return start === undefined || end === -1 ? null : { start, end };
+}
+
 /**
  * Change only the text of the given keys. Returns null when the note has no
  * closed frontmatter block, or when the edited text does not parse to
@@ -128,9 +135,9 @@ function editInPlace(
   changes: [key: string, value: unknown][],
   expected: { data: Record<string, unknown>; body: string },
 ): string | null {
-  const start = /^\uFEFF?---(?!-).*/.exec(noteContent)?.[0].length;
-  const end = start === undefined ? -1 : noteContent.indexOf('\n---', start);
-  if (end === -1) return null;
+  const range = findBlock(noteContent);
+  if (!range) return null;
+  const { start, end } = range;
 
   const blockEnd = noteContent[end - 1] === '\r' ? end - 1 : end;
   const block = setKeysInBlock(noteContent.slice(start, blockEnd), changes, lineEnding(noteContent));
