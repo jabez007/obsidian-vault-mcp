@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as crypto from 'crypto';
 import { Field, FixedSizeList, Float32, List, Schema, Utf8 } from 'apache-arrow';
 import { glob } from 'glob';
-import matter from 'gray-matter';
+import { parseFrontmatter } from '../frontmatter.js';
 import md5 from 'md5';
 import { Embedder } from './embedder.js';
 import { buildEmbeddingInputs, ChunkingOptions, normalizeToStringArray, NoteMetadata } from './chunking.js';
@@ -677,7 +677,7 @@ export class VaultIndexer {
     chunkMetadata: NoteMetadata[];
   } {
     const contentHash = md5(content);
-    const { content: body, data: metadata } = matter(content);
+    const { body, data: metadata } = parseFrontmatter(content);
 
     const chunkingOptions = chunkingOptionsFromEnv();
     chunkingOptions.graphMetadata = {

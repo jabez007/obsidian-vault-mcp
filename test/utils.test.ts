@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import * as path from 'path';
 import matter from 'gray-matter';
 import {
@@ -257,6 +257,10 @@ describe('stripHeadingFromLink', () => {
 });
 
 describe('applyFrontmatterUpdate', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('applies a single parsed JSON value', () => {
     const updated = applyFrontmatterUpdate('---\ntags: []\n---\nBody\n', { key: 'done', value: 'true' });
     const parsed = matter(updated);
@@ -282,5 +286,58 @@ describe('applyFrontmatterUpdate', () => {
     expect(Object.prototype).not.toHaveProperty('polluted');
     expect(parsed.data).not.toHaveProperty('constructor');
     expect(parsed.data).not.toHaveProperty('prototype');
+  });
+
+  it.each(['text', '{"polluted": true}'])('refuses a single update to the __proto__ key with value %s', (value) => {
+    expect(() => applyFrontmatterUpdate('---\nstatus: todo\n---\nBody\n', { key: '__proto__', value }))
+      .toThrow('Frontmatter key "__proto__" is not allowed');
+  });
+
+  it('does not carry updates over to another note with identical content', () => {
+    const template = '---\ntype: meeting\n---\nShared template body.\n';
+    applyFrontmatterUpdate(template, { key: 'status', value: 'confidential' });
+    const second = applyFrontmatterUpdate(template, { key: 'owner', value: 'sam' });
+    expect(second).toBe('---\ntype: meeting\nowner: sam\n---\nShared template body.\n');
+  });
+
+  it('rejects invalid YAML on every attempt', () => {
+    const invalid = '---\ntitle: a: b\n---\nInvalid YAML body.\n';
+    const update = () => applyFrontmatterUpdate(invalid, { key: 'status', value: 'done' });
+    expect(update).toThrow();
+    expect(update).toThrow();
+  });
+
+  it.each([['a list', '- a\n- b'], ['plain text', 'just a string']])('refuses to update frontmatter that is %s', (_kind, block) => {
+    expect(() => applyFrontmatterUpdate(`---\n${block}\n---\nBody\n`, { key: 'status', value: 'done' }))
+      .toThrow('Frontmatter must be key-value pairs');
+  });
+
+  it.each(['js', 'javascript', 'JavaScript'])('refuses %s frontmatter without running it', (language) => {
+    const executed = vi.fn(() => ({}));
+    vi.stubGlobal('frontmatterProbe', executed);
+    const note = `---${language}\nfrontmatterProbe()\n---\nBody\n`;
+    expect(() => applyFrontmatterUpdate(note, { key: 'status', value: 'done' }))
+      .toThrow('JavaScript frontmatter is not supported');
+    expect(executed).not.toHaveBeenCalled();
+  });
+
+  it.each([['js', ''], ['JavaScript', '# only a comment']])('refuses %s frontmatter that has no code', (language, block) => {
+    expect(() => applyFrontmatterUpdate(`---${language}\n${block}\n---\nBody\n`, { key: 'status', value: 'done' }))
+      .toThrow('JavaScript frontmatter is not supported');
+  });
+
+  it('does not run a JavaScript block at the start of the note body', () => {
+    const executed = vi.fn(() => ({}));
+    vi.stubGlobal('frontmatterProbe', executed);
+    const body = '---js\nfrontmatterProbe()\n---\nBody\n';
+    const updated = applyFrontmatterUpdate(`---\nstatus: todo\n---\n${body}`, { key: 'status', value: 'done' });
+    expect(executed).not.toHaveBeenCalled();
+    expect(updated).toBe(`---\nstatus: done\n---\n${body}`);
+  });
+
+  it('keeps a body that starts with text between horizontal rules', () => {
+    const body = '---\nreviewer: ana\n---\nBody\n';
+    const updated = applyFrontmatterUpdate(`---\nstatus: todo\n---\n${body}`, { key: 'status', value: 'done' });
+    expect(updated).toBe(`---\nstatus: done\n---\n${body}`);
   });
 });

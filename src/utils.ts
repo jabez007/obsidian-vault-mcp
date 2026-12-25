@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import matter from 'gray-matter';
+import { parseFrontmatter, stringifyFrontmatter } from './frontmatter.js';
 
 export function getFirstEnv(...keys: string[]): string | null {
   for (const key of keys) {
@@ -285,16 +285,21 @@ type FrontmatterUpdate =
 
 /** Apply a single key/value or a batch of updates to YAML frontmatter. Returns updated file content. */
 export function applyFrontmatterUpdate(fileContent: string, update: FrontmatterUpdate): string {
-  const parsed = matter(fileContent);
+  const { data, body } = parseFrontmatter(fileContent);
+  if (Object.prototype.toString.call(data) !== '[object Object]') {
+    throw new Error('Frontmatter must be key-value pairs to be updated.');
+  }
   if (update.updates) {
     for (const [k, v] of Object.entries(update.updates)) {
       if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-      parsed.data[k] = v;
+      data[k] = v;
     }
   } else {
+    // Assigning this key sets the object's prototype, so it would never be written.
+    if (update.key === '__proto__') throw new Error('Frontmatter key "__proto__" is not allowed.');
     let value: unknown = update.value;
     try { value = JSON.parse(String(update.value)); } catch { /* use as string */ }
-    parsed.data[update.key] = value;
+    data[update.key] = value;
   }
-  return matter.stringify(parsed.content, parsed.data);
+  return stringifyFrontmatter(data, body);
 }
