@@ -1,3 +1,25 @@
+# Release v2.4.2
+
+## Summary
+
+Version 2.4.2 fixes a code execution vulnerability. Earlier versions ran frontmatter that opened with `---js` or `---javascript` as code when they indexed the note or updated its frontmatter. Anyone who could put a note in your vault, for example through a shared vault or a downloaded note, could run code with your permissions. Upgrade from any earlier version.
+
+## Highlights
+
+- JavaScript frontmatter is refused and never runs. Use YAML frontmatter instead.
+- `obsidian_update_frontmatter` no longer copies updates between notes with identical content.
+- Updating a note with invalid YAML fails every time and leaves the file unchanged. Before, a second attempt reported success and wrote another frontmatter block above the invalid one.
+- Updating a note whose frontmatter is a list or plain text returns an error. Before, a list was rewritten as numbered keys.
+- A `---` block at the start of a note body stays in the body when the frontmatter is updated.
+
+## Upgrade
+
+Restart your MCP host after upgrading so it runs the new version. Existing indexes need no rebuild or rescan.
+
+A new or changed note with JavaScript frontmatter or invalid YAML now fails on every index attempt, and `obsidian_rag_index` reports `success: false` until you fix the note. Other notes are still indexed. Notes that an earlier version already indexed are not checked again until they change or you rebuild the index with `force_reindex`.
+
+---
+
 # Release v2.4.1
 
 Snapshot preparation now removes duplicated data left by compaction. Maintenance runs for up to five passes and finishes only when a pass adds or removes no data files. If compaction does not settle, preparation fails without publishing an export.
