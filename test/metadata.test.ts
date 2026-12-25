@@ -11,10 +11,10 @@ async function readJson(relativePath: string) {
   return JSON.parse(await fs.readFile(path.join(repoRoot, relativePath), 'utf-8'));
 }
 
-function expectNpxLaunch(manifest: any, packageName: string, majorVersion: string) {
+function expectNpxLaunch(manifest: any, packageSpec: string) {
   const server = manifest.mcpServers[MCP_SERVER_NAME];
   expect(server.command).toBe('npx');
-  expect(server.args).toEqual(['-y', `${packageName}@${majorVersion}`]);
+  expect(server.args).toEqual(['-y', packageSpec]);
 }
 
 describe('project metadata', () => {
@@ -59,16 +59,46 @@ describe('project metadata', () => {
     expect(Object.keys(rootMcp.mcpServers)).toEqual([MCP_SERVER_NAME]);
   });
 
-  it('launches the published npm package pinned to the current major version', async () => {
-    const packageJson = await readJson('package.json');
-    const geminiExtension = await readJson('gemini-extension.json');
-    const rootMcp = await readJson('.mcp.json');
-    const sessionInit = await fs.readFile(path.join(repoRoot, 'scripts/session-init.sh'), 'utf-8');
-    const majorVersion = String(packageJson.version).split('.')[0];
+  // npm before 11.2.0 reuses any cached npx install that satisfies a range, so
+  // a range such as `@2` keeps running the first version it installed.
+  it('launches the exact npm version in host manifests, the session hook, and the README', async () => {
+    const { name, version } = await readJson('package.json');
+    const packageSpec = `${name}@${version}`;
 
-    expectNpxLaunch(geminiExtension, packageJson.name, majorVersion);
-    expectNpxLaunch(rootMcp, packageJson.name, majorVersion);
-    expect(sessionInit).toContain(`${packageJson.name}@${majorVersion}`);
+    expectNpxLaunch(await readJson('gemini-extension.json'), packageSpec);
+    expectNpxLaunch(await readJson('.mcp.json'), packageSpec);
+    for (const file of ['scripts/session-init.sh', 'README.md']) {
+      const text = await fs.readFile(path.join(repoRoot, file), 'utf-8');
+      const specs = text.match(/@jabez007\/obsidian-vault-mcp@[\w.-]*\w/g);
+      expect([...new Set(specs)], file).toEqual([packageSpec]);
+    }
+  });
+
+  it.each(['3.0.0-beta.1', '10.11.12'])('moves every launch command to version %s', async (version) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'obsidian-sync-version-'));
+    try {
+      const synced = ['gemini-extension.json', '.mcp.json', 'scripts/session-init.sh', 'README.md'];
+      const files = [...synced, 'package.json', 'scripts/sync-version.mjs', '.claude-plugin/plugin.json', '.codex-plugin/plugin.json'];
+      for (const file of files) {
+        await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+        await fs.copyFile(path.join(repoRoot, file), path.join(root, file));
+      }
+      const packageJson = await readJson('package.json');
+      await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ ...packageJson, version }));
+      const sync = () => execFileSync('node', [path.join(root, 'scripts/sync-version.mjs')]);
+      const read = () => Promise.all(synced.map(file => fs.readFile(path.join(root, file), 'utf-8')));
+
+      sync();
+      const once = await read();
+      for (const text of once) {
+        const specs = text.match(/@jabez007\/obsidian-vault-mcp@[\w.-]*\w/g);
+        expect([...new Set(specs)]).toEqual([`${packageJson.name}@${version}`]);
+      }
+      sync();
+      expect(await read()).toEqual(once);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 
   it('installs every host plugin from the repository root', async () => {

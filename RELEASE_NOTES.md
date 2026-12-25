@@ -1,3 +1,25 @@
+# Release v2.4.3
+
+## Summary
+
+Version 2.4.3 fixes two problems. `obsidian_update_frontmatter` now changes only the keys you update. Before, it rewrote the whole block, which turned dates into timestamps, removed quotes and comments, and reformatted lists. The Codex plugin, the Gemini CLI extension, and the documented `npx` commands now launch an exact version, so older npm versions no longer keep running an outdated server.
+
+## Highlights
+
+- Other frontmatter keys, comments, and line endings stay as written when you update a key. The tool still rewrites the whole block in rare cases, for example when another key uses an alias to the changed one. A rewrite removes comments and changes layout and some quotes. It keeps every value, dates and times as written, and the note body.
+- Dates that you set, such as `2026-11-10`, are written without quotes. Long text stays on one line.
+- The bundled `js-yaml` is now 3.15.3, which fixes two high-severity denial-of-service advisories.
+
+## Upgrade
+
+Update the plugin or extension, then restart your MCP host. Existing indexes need no rebuild or rescan.
+
+If you configured the server by hand with `npx`, change `@2` to `@2.4.3` in the host's configuration before you restart. Change this version again for each later update. A range such as `@2` isn't reliable, because npm before 11.2.0 keeps running the first matching version it installed. You don't need to delete the npm cache.
+
+The fix does not restore dates that an earlier version already changed to timestamps.
+
+---
+
 # Release v2.4.2
 
 ## Summary
@@ -14,7 +36,17 @@ Version 2.4.2 fixes a code execution vulnerability. Earlier versions ran frontma
 
 ## Upgrade
 
-Restart your MCP host after upgrading so it runs the new version. Existing indexes need no rebuild or rescan.
+Restart your MCP host after upgrading. Existing indexes need no rebuild or rescan.
+
+If your host starts the server with `npx` and `npm --version` is below 11.2.0, also delete the cached copy before you restart. Older npm versions keep running the first 2.x version they installed, so you could stay on a vulnerable version. This affects the Codex plugin, the Gemini CLI extension, and manual `npx` setups. The Claude Code plugin isn't affected.
+
+```sh
+for dir in "$(npm config get cache)"/_npx/*/node_modules/@jabez007/obsidian-vault-mcp; do
+  rm -rf "${dir%/node_modules/*}"
+done
+```
+
+On Windows, open the `_npx` folder inside the directory that `npm config get cache` prints. Delete each folder in it that contains `node_modules\@jabez007\obsidian-vault-mcp`.
 
 A new or changed note with JavaScript frontmatter or invalid YAML now fails on every index attempt, and `obsidian_rag_index` reports `success: false` until you fix the note. Other notes are still indexed. Notes that an earlier version already indexed are not checked again until they change or you rebuild the index with `force_reindex`.
 
