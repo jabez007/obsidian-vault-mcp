@@ -11,7 +11,7 @@ if [ -n "${OBSIDIAN_MCP_SERVER_COMMAND:-}" ]; then
 elif [ -d "$PLUGIN_ROOT/node_modules/@lancedb/lancedb" ]; then
   SERVER_COMMAND=(node "$PLUGIN_ROOT/dist/index.js")
 else
-  SERVER_COMMAND=(npx -y @jabez007/obsidian-vault-mcp@2)
+  SERVER_COMMAND=(npx -y @jabez007/obsidian-vault-mcp@2.4.2)
 fi
 
 CONFIG_PRIMARY="$HOME/.obsidian-mcp.config.json"

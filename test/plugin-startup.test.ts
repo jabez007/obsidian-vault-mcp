@@ -82,7 +82,8 @@ printf '{"success":true,"chunks":0}'
     await fs.rm(path.join(root, 'node_modules'), { recursive: true });
     const result = await launch().done;
     expect(JSON.parse(result.stdout).systemMessage).toContain('RAG index up to date');
-    expect(await fs.readFile(path.join(data, 'npx'), 'utf8')).toBe('-y @jabez007/obsidian-vault-mcp@2 obsidian_rag_index\n');
+    const { version } = JSON.parse(await fs.readFile('package.json', 'utf8'));
+    expect(await fs.readFile(path.join(data, 'npx'), 'utf8')).toBe(`-y @jabez007/obsidian-vault-mcp@${version} obsidian_rag_index\n`);
     await expect(fs.stat(path.join(data, 'starts'))).rejects.toThrow();
   });
 

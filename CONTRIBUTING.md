@@ -84,7 +84,7 @@ Start the next change from the updated `main`. Do not reuse a squash-merged bran
 ## Publish a release
 
 1. Create a release preparation branch from `main`.
-2. Run `npm version <version> --no-git-tag-version`. It updates `package.json` and `package-lock.json`, then runs `npm run sync-version` to copy the version into the host manifests.
+2. Run `npm version <version> --no-git-tag-version`. It updates `package.json` and `package-lock.json`, then runs `npm run sync-version` to copy the version into the host manifests and the `npx` launch commands.
 3. Update `CHANGELOG.md` and `RELEASE_NOTES.md`.
 4. Commit the version changes, then open a PR to `main` for CodeRabbit review and CI.
 5. Merge the PR and update your local `main`:
@@ -100,5 +100,7 @@ Start the next change from the updated `main`. Do not reuse a squash-merged bran
    git tag -a v2.0.1 -m "Release v2.0.1" main
    git push origin v2.0.1
    ```
+
+Push the tag as soon as CI passes on `main`. The Codex plugin and the Gemini CLI extension launch the exact version in `main`, so new installs from `main` fail until npm has that version.
 
 Pushing a `v*` tag starts the Release workflow and publishes the package to npm after validation. The workflow requires the tagged commit to belong to `main` and the tag version to match `package.json`. Keep published release tags unchanged.

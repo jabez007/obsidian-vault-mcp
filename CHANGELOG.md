@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Launch the exact npm version in the Codex plugin, the Gemini CLI extension, the session hook, and the README commands. With npm before 11.2.0, the old `@2` range kept running the first 2.x version it installed, even after an update. Servers configured by hand with `@2` need their version changed once. Fixes #35.
+
 ## [2.4.2] - 2026-12-24
 
 - **Security:** Refuse frontmatter that opens with `---js` or `---javascript`. Earlier versions ran it as code when they indexed the note or updated its frontmatter. Empty blocks are refused too. Such notes now count as failed during indexing, and other notes are still indexed.
