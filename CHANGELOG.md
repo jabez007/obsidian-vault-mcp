@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.4.3] - 2026-12-25
+
 - Launch the exact npm version in the Codex plugin, the Gemini CLI extension, the session hook, and the README commands. With npm before 11.2.0, the old `@2` range kept running the first 2.x version it installed, even after an update. Servers configured by hand with `@2` need their version changed once. Fixes #35.
 - Change only the updated keys in `obsidian_update_frontmatter`. Earlier versions rewrote the whole block, which turned dates into timestamps, removed quotes and comments, and reformatted lists. The tool still rewrites the whole block when the changed key can't be edited alone, for example when another key uses an alias to it. A rewrite now keeps dates and times as written, the line endings, and the note body. Fixes #38.
 - Write a date such as `2026-11-10` without quotes when it is set through `obsidian_update_frontmatter`.
