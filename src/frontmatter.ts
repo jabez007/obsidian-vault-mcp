@@ -16,7 +16,9 @@ const PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
 
 /** Split a note into its frontmatter data and body. Throws if the frontmatter is invalid. */
 export function parseFrontmatter(noteContent: string): { data: Record<string, unknown>; body: string } {
-  const { data, content } = matter(noteContent, PARSE_OPTIONS);
+  const { data, content, language } = matter(noteContent, PARSE_OPTIONS);
+  // gray-matter skips the engine when the block is empty or has only comments.
+  if (/^(js|javascript)$/i.test(language)) refuseJavaScript();
   return { data, body: content };
 }
 

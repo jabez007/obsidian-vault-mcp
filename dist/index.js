@@ -11368,7 +11368,8 @@ function refuseJavaScript() {
   throw new Error("JavaScript frontmatter is not supported. Use YAML.");
 }
 function parseFrontmatter(noteContent) {
-  const { data, content } = (0, import_gray_matter.default)(noteContent, PARSE_OPTIONS);
+  const { data, content, language } = (0, import_gray_matter.default)(noteContent, PARSE_OPTIONS);
+  if (/^(js|javascript)$/i.test(language)) refuseJavaScript();
   return { data, body: content };
 }
 function stringifyFrontmatter(data, body) {

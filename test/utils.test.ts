@@ -311,6 +311,11 @@ describe('applyFrontmatterUpdate', () => {
     expect(executed).not.toHaveBeenCalled();
   });
 
+  it.each([['js', ''], ['JavaScript', '# only a comment']])('refuses %s frontmatter that has no code', (language, block) => {
+    expect(() => applyFrontmatterUpdate(`---${language}\n${block}\n---\nBody\n`, { key: 'status', value: 'done' }))
+      .toThrow('JavaScript frontmatter is not supported');
+  });
+
   it('does not run a JavaScript block at the start of the note body', () => {
     const executed = vi.fn(() => ({}));
     vi.stubGlobal('frontmatterProbe', executed);
