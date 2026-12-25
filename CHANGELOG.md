@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Change only the updated keys in `obsidian_update_frontmatter`. Earlier versions rewrote the whole block, which turned dates into timestamps, removed quotes and comments, and reformatted lists. The tool still rewrites the whole block when the changed key can't be edited alone, for example when another key uses an alias to it. Fixes #38.
+
 ## [2.4.2] - 2026-12-24
 
 - **Security:** Refuse frontmatter that opens with `---js` or `---javascript`. Earlier versions ran it as code when they indexed the note or updated its frontmatter. Empty blocks are refused too. Such notes now count as failed during indexing, and other notes are still indexed.

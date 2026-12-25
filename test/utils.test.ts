@@ -293,6 +293,71 @@ describe('applyFrontmatterUpdate', () => {
       .toThrow('Frontmatter key "__proto__" is not allowed');
   });
 
+  describe('leaves the rest of the note as written', () => {
+    const lines = [
+      'entities: [Odoo, Model Context Protocol]',
+      'communities: []',
+      'aliases:',
+      '- "MCP authority"',
+      '# reviewed monthly',
+      "title:   'Quoted: title'  # keep",
+      'status: distilled # manual',
+      'date: 2026-11-10',
+      `summary: ${'long line '.repeat(15)}end`,
+    ];
+    const note = (block: string[], eol = '\n', body = '\nBody without a final newline') =>
+      ['---', ...block, '---'].join(eol) + eol + body;
+    const replaced = (from: string, ...to: string[]) => lines.flatMap(line => line === from ? to : [line]);
+
+    it.each([['LF', '\n'], ['CRLF', '\r\n']])('when a key changes in a note with %s line endings', (_name, eol) => {
+      const updated = applyFrontmatterUpdate(note(lines, eol), { key: 'communities', value: '["Agent Authority"]' });
+      expect(updated).toBe(note(replaced('communities: []', 'communities:', '  - Agent Authority'), eol));
+    });
+
+    it('when a key with a comment changes', () => {
+      const updated = applyFrontmatterUpdate(note(lines), { key: 'status', value: 'done' });
+      expect(updated).toBe(note(replaced('status: distilled # manual', 'status: done # manual')));
+    });
+
+    it.each([['LF', '\n'], ['CRLF', '\r\n']])('when a key is added to a note with %s line endings', (_name, eol) => {
+      const updated = applyFrontmatterUpdate(note(lines, eol), { key: 'priority', value: '2' });
+      expect(updated).toBe(note([...lines, 'priority: 2'], eol));
+    });
+
+    it('when a batch changes, adds, and repeats keys', () => {
+      const updated = applyFrontmatterUpdate(note(lines), {
+        updates: { status: 'done', entities: ['Odoo', 'Model Context Protocol'], priority: 2 },
+      });
+      expect(updated).toBe(note([...replaced('status: distilled # manual', 'status: done # manual'), 'priority: 2']));
+    });
+
+    it.each([
+      ['a list', ['tags:', '- a', '- b']],
+      ['a text block', ['tags: |', '  first', '  second']],
+      ['no value', ['tags:']],
+    ])('when the old value is %s', (_kind, old) => {
+      const updated = applyFrontmatterUpdate(note([...old, 'date: 2026-11-10']), { key: 'tags', value: 'x' });
+      expect(updated).toBe(note(['tags: x', 'date: 2026-11-10']));
+    });
+
+    it('when the frontmatter is empty or has only a comment', () => {
+      expect(applyFrontmatterUpdate(note([]), { key: 'status', value: 'done' })).toBe(note(['status: done']));
+      expect(applyFrontmatterUpdate(note(['# todo']), { key: 'status', value: 'done' })).toBe(note(['# todo', 'status: done']));
+    });
+  });
+
+  it.each([
+    ['another key refers to the changed one', 'status: &state todo\nprevious: *state', { status: 'done', previous: 'todo' }],
+    ['the block is written in braces', '{status: todo, previous: todo}', { status: 'done', previous: 'todo' }],
+    ['the keys are indented', '  status: todo\n  previous: todo', { status: 'done', previous: 'todo', owner: 'sam' }],
+  ])('keeps every value when %s', (_case, block, expected) => {
+    const { status, ...rest } = expected as Record<string, string>;
+    const updates = rest.owner ? { status, owner: rest.owner } : { status };
+    const updated = applyFrontmatterUpdate(`---\n${block}\n---\nBody\n`, { updates });
+    expect(matter(updated, {}).data).toEqual(expected);
+    expect(updated.endsWith('\n---\nBody\n')).toBe(true);
+  });
+
   it('does not carry updates over to another note with identical content', () => {
     const template = '---\ntype: meeting\n---\nShared template body.\n';
     applyFrontmatterUpdate(template, { key: 'status', value: 'confidential' });
