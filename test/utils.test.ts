@@ -302,6 +302,11 @@ describe('applyFrontmatterUpdate', () => {
     expect(update).toThrow();
   });
 
+  it.each([['a list', '- a\n- b'], ['plain text', 'just a string']])('refuses to update frontmatter that is %s', (_kind, block) => {
+    expect(() => applyFrontmatterUpdate(`---\n${block}\n---\nBody\n`, { key: 'status', value: 'done' }))
+      .toThrow('Frontmatter must be key-value pairs');
+  });
+
   it.each(['js', 'javascript', 'JavaScript'])('refuses %s frontmatter without running it', (language) => {
     const executed = vi.fn(() => ({}));
     vi.stubGlobal('frontmatterProbe', executed);

@@ -11572,6 +11572,9 @@ function stripHeadingFromLink(link) {
 }
 function applyFrontmatterUpdate(fileContent, update) {
   const { data, body } = parseFrontmatter(fileContent);
+  if (Object.prototype.toString.call(data) !== "[object Object]") {
+    throw new Error("Frontmatter must be key-value pairs to be updated.");
+  }
   if (update.updates) {
     for (const [k2, v2] of Object.entries(update.updates)) {
       if (k2 === "__proto__" || k2 === "constructor" || k2 === "prototype") continue;

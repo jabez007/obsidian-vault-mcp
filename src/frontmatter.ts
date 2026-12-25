@@ -14,7 +14,13 @@ function refuseJavaScript(): never {
 // returns empty data the next time.
 const PARSE_OPTIONS = { engines: { javascript: refuseJavaScript } };
 
-/** Split a note into its frontmatter data and body. Throws if the frontmatter is invalid. */
+/**
+ * Split a note into its frontmatter data and body. Throws if the frontmatter is invalid.
+ *
+ * At runtime, `data` can be a list or a string, because a note can open with
+ * any text between two `---` rules. Such notes must still be indexed, so
+ * callers that write `data` back have to check it.
+ */
 export function parseFrontmatter(noteContent: string): { data: Record<string, unknown>; body: string } {
   const { data, content, language } = matter(noteContent, PARSE_OPTIONS);
   // gray-matter skips the engine when the block is empty or has only comments.

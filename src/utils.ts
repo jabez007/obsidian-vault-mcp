@@ -286,6 +286,9 @@ type FrontmatterUpdate =
 /** Apply a single key/value or a batch of updates to YAML frontmatter. Returns updated file content. */
 export function applyFrontmatterUpdate(fileContent: string, update: FrontmatterUpdate): string {
   const { data, body } = parseFrontmatter(fileContent);
+  if (Object.prototype.toString.call(data) !== '[object Object]') {
+    throw new Error('Frontmatter must be key-value pairs to be updated.');
+  }
   if (update.updates) {
     for (const [k, v] of Object.entries(update.updates)) {
       if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;

@@ -117,6 +117,15 @@ describe('VaultIndexer path resolution and storage', () => {
     expect(result).toMatchObject({ success: false, chunks: 1, message: 'Failed to index 1 file(s).' });
   });
 
+  it('indexes a note that starts with text between horizontal rules', async () => {
+    const body = 'This is a sufficiently long note to pass the minimum chunk size filter of forty characters.';
+    await fs.writeFile(path.join(vaultPath, 'quote.md'), `---\nAn opening quote\n---\n${body}`, 'utf-8');
+
+    const result = await indexer.indexVault(vaultPath, false, workspacePath);
+
+    expect(result).toMatchObject({ success: true, chunks: 1 });
+  });
+
   it('uses workspace_path when provided', async () => {
     // Add a note long enough to be indexed
     await fs.writeFile(path.join(vaultPath, 'note.md'), 'This is a sufficiently long note to pass the minimum chunk size filter of forty characters.', 'utf-8');
