@@ -24342,6 +24342,22 @@ var init_markdown = __esm({
     init_frontmatter();
     blockParser = new MarkdownItCallable("commonmark");
     blockParser.core.ruler.enableOnly(["normalize", "block"]);
+    blockParser.block.ruler.at("html_block", (state, startLine, endLine, silent) => {
+      const lineText = (line2) => state.src.slice(state.bMarks[line2] + state.tShift[line2], state.eMarks[line2]);
+      const isIndentedCode = state.sCount[startLine] - state.blkIndent >= 4;
+      const opening = /^<(!--|(script|pre|style|textarea)(?=[ \t>]|$))/i.exec(lineText(startLine));
+      if (isIndentedCode || !opening) return false;
+      if (silent) return true;
+      const closing = opening[1] === "!--" ? /-->/ : /<\/(script|pre|style|textarea)>/i;
+      const leavesContainer = (line2) => state.sCount[line2] < state.blkIndent && !state.isEmpty(line2);
+      let line = startLine;
+      while (line < endLine && !leavesContainer(line) && !closing.test(lineText(line))) line++;
+      state.line = line < endLine && !leavesContainer(line) ? line + 1 : line;
+      const token = state.push("html_block", "", 0);
+      token.map = [startLine, state.line];
+      token.content = state.getLines(startLine, state.line, state.blkIndent, true);
+      return true;
+    }, { alt: ["paragraph", "reference", "blockquote"] });
   }
 });
 

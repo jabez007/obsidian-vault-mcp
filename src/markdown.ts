@@ -5,6 +5,30 @@ import { frontmatterEnd } from './frontmatter.js';
 const blockParser = new MarkdownIt('commonmark');
 blockParser.core.ruler.enableOnly(['normalize', 'block']);
 
+// In CommonMark, a tag such as `</details>` turns every line up to the next blank
+// line into HTML, even a heading. Obsidian's editor still shows that heading, so
+// an edit to the section above must not overwrite it. This rule replaces the
+// default one, and only skips HTML whose content is never Markdown.
+blockParser.block.ruler.at('html_block', (state, startLine, endLine, silent) => {
+  const lineText = (line: number) => state.src.slice(state.bMarks[line] + state.tShift[line], state.eMarks[line]);
+  const isIndentedCode = state.sCount[startLine] - state.blkIndent >= 4;
+  const opening = /^<(!--|(script|pre|style|textarea)(?=[ \t>]|$))/i.exec(lineText(startLine));
+  if (isIndentedCode || !opening) return false;
+  if (silent) return true;
+
+  const closing = opening[1] === '!--' ? /-->/ : /<\/(script|pre|style|textarea)>/i;
+  const leavesContainer = (line: number) => state.sCount[line] < state.blkIndent && !state.isEmpty(line);
+  let line = startLine;
+  while (line < endLine && !leavesContainer(line) && !closing.test(lineText(line))) line++;
+  // The closing line is part of the block. A line outside the list item is not.
+  state.line = line < endLine && !leavesContainer(line) ? line + 1 : line;
+
+  const token = state.push('html_block', '', 0);
+  token.map = [startLine, state.line];
+  token.content = state.getLines(startLine, state.line, state.blkIndent, true);
+  return true;
+}, { alt: ['paragraph', 'reference', 'blockquote'] });
+
 /**
  * Find the `#` headings of a note, in order. `start` is the offset of the
  * heading's line.
