@@ -103,6 +103,10 @@ describe('findSectionRange', () => {
     ['a fence indented with a tab', '- item\n\t```bash\n\t# comment\n\t```'],
     ['an HTML comment', '<!--\n# comment\n-->'],
     ['a line that starts with inline code', '```# comment``` is inline'],
+    ['a code block right after an HTML tag', '<details>\n```bash\n# comment\n```\n</details>'],
+    ['a pre element', '<pre>\n# comment\n\n# comment\n</pre>'],
+    ['an HTML comment with blank lines', '<!-- a\n\n# comment\n\n-->'],
+    ['an HTML comment on one line', '<!-- # comment -->'],
   ])('keeps the whole section when it has %s', (_kind, block) => {
     for (const eol of ['\n', '\r\n']) {
       const section = `## Log\n\n${block}\n\nafter\n\n`.replace(/\n/g, eol);
@@ -118,6 +122,10 @@ describe('findSectionRange', () => {
     ['a comment in frontmatter that opens with extra spaces', '---  \r\n## Log\r\ntags: [a]\r\n---\r\n\r\n'],
   ])('finds the heading after %s', (_kind, before) => {
     expect(sectionText(`${before}## Log\n\nreal\n`, 'Log')).toBe('## Log\n\nreal\n');
+  });
+
+  it.each(['</details>', '<a name="next" />', '<br>'])('ends the section at a heading right after %s', tag => {
+    expect(sectionText(`## Log\n\n${tag}\n## Next\n\nkeep\n`, 'Log')).toBe(`## Log\n\n${tag}\n`);
   });
 
   it('finds a heading between a first line that only starts with dashes and a later rule', () => {
