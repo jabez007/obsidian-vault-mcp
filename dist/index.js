@@ -18777,7 +18777,7 @@ function findBlock(noteContent) {
   return start === void 0 || end === -1 ? null : { start, end };
 }
 function frontmatterEnd(noteContent) {
-  const range = findBlock(noteContent);
+  const range = /^\uFEFF?---(ya?ml|json)?[ \t]*\r?\n/i.test(noteContent) ? findBlock(noteContent) : null;
   return range ? range.end + "\n---".length : 0;
 }
 function editInPlace(noteContent, changes, expected) {

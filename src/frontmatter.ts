@@ -124,9 +124,14 @@ function findBlock(noteContent: string): { start: number; end: number } | null {
   return start === undefined || end === -1 ? null : { start, end };
 }
 
-/** Find where the frontmatter ends, just after its closing `---`. Returns 0 when there is none. */
+/**
+ * Find where the frontmatter ends, just after its closing `---`. Returns 0 when there is none.
+ *
+ * gray-matter also accepts a first line such as `--- intro`. Obsidian shows
+ * that as text, so it doesn't count as frontmatter here.
+ */
 export function frontmatterEnd(noteContent: string): number {
-  const range = findBlock(noteContent);
+  const range = /^\uFEFF?---(ya?ml|json)?[ \t]*\r?\n/i.test(noteContent) ? findBlock(noteContent) : null;
   return range ? range.end + '\n---'.length : 0;
 }
 
