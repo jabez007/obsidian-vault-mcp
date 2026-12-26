@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { updateFrontmatter } from './frontmatter.js';
-import { findHeadings } from './markdown.js';
+import { findHeadings, findWikilinks } from './markdown.js';
 
 export function getFirstEnv(...keys: string[]): string | null {
   for (const key of keys) {
@@ -117,16 +117,10 @@ export function getSafeFilePath(vaultPath: string, userInputPath: string): strin
 
 /**
  * Extract deduplicated wikilink targets from markdown content.
- * Handles [[Simple]] and [[Link|Alias]] forms.
+ * Handles [[Simple]] and [[Link|Alias]] forms. Skips links in code.
  */
 export function extractWikilinks(content: string): string[] {
-  const regex = /\[\[(.*?)(?:\|.*?)?\]\]/g;
-  const links: string[] = [];
-  let match;
-  while ((match = regex.exec(content)) !== null) {
-    links.push(match[1]);
-  }
-  return [...new Set(links)];
+  return [...new Set(findWikilinks(content))];
 }
 
 export interface SectionRange {

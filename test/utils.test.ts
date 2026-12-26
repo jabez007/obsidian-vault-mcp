@@ -44,6 +44,48 @@ describe('extractWikilinks', () => {
   it('handles links with heading anchors', () => {
     expect(extractWikilinks('[[Note#Section]]')).toEqual(['Note#Section']);
   });
+
+  it.each([
+    ['a fenced code block', '```bash\nif [[ -z "$password" ]]; then\n```\n\n[[Real]]'],
+    ['a tilde fence', '~~~mermaid\nB[[Broker Adapter]]\n~~~\n\n[[Real]]'],
+    ['a code block in a list item', '- ```bash\n  [[ -f x ]]\n  ```\n- [[Real]]'],
+    ['a code block in a quote', '> ```\n> [[ -f x ]]\n> ```\n\n[[Real]]'],
+    ['an indented code block', 'Run:\n\n    [[ -f x ]]\n\n[[Real]]'],
+    ['a code block that is never closed', '[[Real]]\n\n```\n[[ -f x ]]\n'],
+    ['a code block with Windows line endings', '```\r\n[[ -f x ]]\r\n```\r\n\r\n[[Real]]'],
+    ['a code span', 'Use `[[ -f x ]]` or [[Real]].'],
+    ['a code span with backticks in it', 'Use `` a ` [[ -f x ]] `` or [[Real]].'],
+    ['a code span over two lines', 'Use `a\n[[ -f x ]]` or [[Real]].'],
+  ])('skips %s', (_name, content) => {
+    expect(extractWikilinks(content)).toEqual(['Real']);
+  });
+
+  it.each([
+    ['frontmatter', '---\nup: "[[Real]]"\n---\nText'],
+    ['a footnote that is only a link', 'Text[^1]\n\n[^1]: [[Real]]'],
+    ['a heading', '## [[Real]]'],
+    ['a table', '| a | b |\n| - | - |\n| 1 | [[Real]] |'],
+    ['a nested list', '- a\n    - b\n        - [[Real]]'],
+    ['a callout', '> [!note]\n> [[Real]]'],
+    ['an HTML block', '<details>\n[[Real]]\n</details>'],
+    ['a comment', '%% [[Real]] %%'],
+    ['an embed', '![[Real]]'],
+    ['text after a backtick that is never closed', 'A ` and [[Real]]'],
+    ['text between escaped backticks', 'A \\`[[Real]]\\`'],
+    ['text between backticks in separate paragraphs', 'A ` b\n\n[[Real]]\n\nc ` d'],
+    ['text after a link that is never closed', 'A [[ b and [[Real]]'],
+  ])('finds a link in %s', (_name, content) => {
+    expect(extractWikilinks(content)).toEqual(['Real']);
+  });
+
+  it.each([
+    ['links that are never closed', '[[a|'.repeat(2000)],
+    ['many paragraphs', 'Some text with `code` here.\n\n'.repeat(35_000)],
+  ])('reads %s in under two seconds', (_name, content) => {
+    const start = performance.now();
+    expect(extractWikilinks(content)).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
 });
 
 describe('replaceSection', () => {

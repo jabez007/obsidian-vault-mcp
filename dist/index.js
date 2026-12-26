@@ -18584,7 +18584,7 @@ var require_public_api = __commonJS({
     var log = require_log();
     var identity = require_identity();
     var lineCounter = require_line_counter();
-    var parser = require_parser();
+    var parser2 = require_parser();
     function parseOptions(options2) {
       const prettyErrors = options2.prettyErrors !== false;
       const lineCounter$1 = options2.lineCounter || prettyErrors && new lineCounter.LineCounter() || null;
@@ -18592,7 +18592,7 @@ var require_public_api = __commonJS({
     }
     function parseAllDocuments(source, options2 = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options2);
-      const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
+      const parser$1 = new parser2.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options2);
       const docs = Array.from(composer$1.compose(parser$1.parse(source)));
       if (prettyErrors && lineCounter2)
@@ -18606,7 +18606,7 @@ var require_public_api = __commonJS({
     }
     function parseDocument2(source, options2 = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options2);
-      const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
+      const parser$1 = new parser2.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options2);
       let doc = null;
       for (const _doc of composer$1.compose(parser$1.parse(source), true, source.length)) {
@@ -18688,7 +18688,7 @@ var require_dist = __commonJS({
     var cst = require_cst();
     var lexer = require_lexer();
     var lineCounter = require_line_counter();
-    var parser = require_parser();
+    var parser2 = require_parser();
     var publicApi = require_public_api();
     var visit = require_visit();
     exports2.Composer = composer.Composer;
@@ -18713,7 +18713,7 @@ var require_dist = __commonJS({
     exports2.CST = cst;
     exports2.Lexer = lexer.Lexer;
     exports2.LineCounter = lineCounter.LineCounter;
-    exports2.Parser = parser.Parser;
+    exports2.Parser = parser2.Parser;
     exports2.parse = publicApi.parse;
     exports2.parseAllDocuments = publicApi.parseAllDocuments;
     exports2.parseDocument = publicApi.parseDocument;
@@ -24328,20 +24328,43 @@ var init_markdown_it = __esm({
 });
 
 // src/markdown.ts
+function findWikilinks(noteContent) {
+  const bodyStart = frontmatterEnd(noteContent);
+  const frontmatterLinks = Array.from(noteContent.slice(0, bodyStart).matchAll(WIKILINK), (match) => match[1]);
+  const bodyLinks = parser.parse(noteContent.slice(bodyStart), {}).filter(({ type }) => type === "inline" || type === "html_block").flatMap(({ content }) => {
+    const tokens = [];
+    parser.inline.parse(content, parser, {}, tokens);
+    return tokens.filter(({ type }) => type === "wikilink").map((token) => token.content);
+  });
+  return [...frontmatterLinks, ...bodyLinks];
+}
 function findHeadings(noteContent) {
   const bodyStart = frontmatterEnd(noteContent);
   const body = noteContent.slice(bodyStart);
   const lineStarts = [0, ...Array.from(body.matchAll(/\r\n?|\n/g), (match) => match.index + match[0].length)];
-  return blockParser.parse(body, {}).filter((token) => token.type === "heading_open" && token.level === 0 && token.markup.startsWith("#")).map((token) => ({ start: bodyStart + lineStarts[token.map[0]], level: token.markup.length }));
+  return parser.parse(body, {}).filter((token) => token.type === "heading_open" && token.level === 0 && token.markup.startsWith("#")).map((token) => ({ start: bodyStart + lineStarts[token.map[0]], level: token.markup.length }));
 }
-var blockParser;
+var WIKILINK, WIKILINK_HERE, parser;
 var init_markdown = __esm({
   "src/markdown.ts"() {
     "use strict";
     init_markdown_it();
     init_frontmatter();
-    blockParser = new MarkdownItCallable("commonmark");
-    blockParser.core.ruler.enableOnly(["normalize", "block"]);
+    WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\|(?:(?!\[\[).)*?)?\]\]/g;
+    WIKILINK_HERE = new RegExp(WIKILINK.source, "y");
+    parser = new MarkdownItCallable("commonmark");
+    parser.core.ruler.enableOnly(["normalize", "block"]);
+    parser.block.ruler.disable("reference");
+    parser.inline.ruler.enableOnly(["text", "escape", "backticks"]);
+    parser.inline.ruler2.enableOnly([]);
+    parser.inline.ruler.push("wikilink", (state, silent) => {
+      WIKILINK_HERE.lastIndex = state.pos;
+      const match = WIKILINK_HERE.exec(state.src);
+      if (!match) return false;
+      if (!silent) state.push("wikilink", "", 0).content = match[1];
+      state.pos = WIKILINK_HERE.lastIndex;
+      return true;
+    });
   }
 });
 
@@ -24430,13 +24453,7 @@ function getSafeFilePath(vaultPath, userInputPath) {
   return resolvedTarget;
 }
 function extractWikilinks(content) {
-  const regex = /\[\[(.*?)(?:\|.*?)?\]\]/g;
-  const links = [];
-  let match;
-  while ((match = regex.exec(content)) !== null) {
-    links.push(match[1]);
-  }
-  return [...new Set(links)];
+  return [...new Set(findWikilinks(content))];
 }
 function splitMarkdownByHeadingBreadcrumbs(content) {
   const blocks = [];
