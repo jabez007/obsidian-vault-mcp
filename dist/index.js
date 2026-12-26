@@ -49953,7 +49953,7 @@ Content: ${result.text}
   },
   {
     name: "obsidian_get_broken_links",
-    description: "Find all wikilinks in the vault (or a subfolder) that point to non-existent notes. Returns broken links grouped by source file.",
+    description: "Find all wikilinks in the vault (or a subfolder) that point to a missing note or attachment. Links in code are skipped. Returns broken links grouped by source file.",
     inputSchema: {
       type: "object",
       properties: {
@@ -49972,9 +49972,10 @@ Content: ${result.text}
       const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
       const pattern = listNotesPattern(optionalString(args.subfolder));
       const files = await discoverNotes(vaultPath, policy, pattern);
-      const allFiles = await discoverNotes(vaultPath, new NotePolicy(""));
+      const allFiles = await discoverFiles(vaultPath, "**/*");
+      const linkNames = allFiles.flatMap((file2) => file2.endsWith(".md") ? [file2, file2.slice(0, -3)] : [file2]);
       const nameSet = new Set(
-        allFiles.flatMap((file2) => [path4.basename(file2, ".md").toLowerCase(), file2.replace(/\.md$/, "").toLowerCase()])
+        linkNames.flatMap((name) => [path4.basename(name).toLowerCase(), name.toLowerCase()])
       );
       const targetMap = /* @__PURE__ */ new Map();
       for (const file2 of files) {

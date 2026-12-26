@@ -375,7 +375,7 @@ The following tools are exposed through the MCP server for either host:
 ### Graph & Connections
 - `obsidian_get_backlinks`: Find all notes that link TO a specific note.
 - `obsidian_get_links`: Find all notes linked FROM a specific note.
-- `obsidian_get_broken_links`: Find wikilinks that point to missing notes.
+- `obsidian_get_broken_links`: Find wikilinks that point to a missing note or attachment. Links in code are skipped.
 
 ### Management & Journaling
 - `obsidian_create_note`: Create a new markdown note; refuses to replace an existing note unless `overwrite` is true.
