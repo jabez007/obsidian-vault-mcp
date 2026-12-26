@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { updateFrontmatter } from './frontmatter.js';
+import { findHeadings } from './markdown.js';
 
 export function getFirstEnv(...keys: string[]): string | null {
   for (const key of keys) {
@@ -212,22 +213,20 @@ export function splitMarkdownByHeadingBreadcrumbs(content: string): MarkdownBrea
  */
 export function findSectionRange(content: string, heading: string): SectionRange | null {
   const escapedHeading = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const headingRegex = new RegExp(`^(#{1,6})\\s+${escapedHeading}\\s*$`, 'm');
-  const match = headingRegex.exec(content);
-  if (!match) return null;
+  const headingRegex = new RegExp(`^ {0,3}#{1,6}[ \\t]+${escapedHeading}\\s*$`, 'my');
+  const headings = findHeadings(content);
 
-  const level = match[1].length;
-  const headingStart = match.index;
-  const headingEnd = headingStart + match[0].length;
-  const bodyStart = headingEnd;
+  for (const [index, { start: headingStart, level }] of headings.entries()) {
+    headingRegex.lastIndex = headingStart;
+    const match = headingRegex.exec(content);
+    if (!match) continue;
 
-  // Find next heading at same or higher level (fewer or equal #'s)
-  const rest = content.slice(bodyStart);
-  const nextHeadingRegex = new RegExp(`^#{1,${level}}\\s`, 'm');
-  const nextMatch = nextHeadingRegex.exec(rest);
-  const bodyEnd = nextMatch ? bodyStart + nextMatch.index : content.length;
-
-  return { headingStart, headingEnd, bodyStart, bodyEnd, level };
+    const headingEnd = headingStart + match[0].length;
+    // The section ends at the next heading of the same or a higher level (fewer or equal #'s).
+    const next = headings.slice(index + 1).find(candidate => candidate.level <= level);
+    return { headingStart, headingEnd, bodyStart: headingEnd, bodyEnd: next?.start ?? content.length, level };
+  }
+  return null;
 }
 
 /**

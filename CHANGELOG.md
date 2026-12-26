@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Find only real headings in `obsidian_replace_section` and `obsidian_insert_at_heading`. Earlier versions also matched `#` lines in code blocks, HTML comments, and frontmatter, so an edit could cut a code block in half or overwrite frontmatter. When a heading appears only in one of those places, `obsidian_replace_section` now returns an error and `obsidian_insert_at_heading` adds a new section.
+
 ## [2.4.3] - 2026-12-25
 
 - Launch the exact npm version in the Codex plugin, the Gemini CLI extension, the session hook, and the README commands. With npm before 11.2.0, the old `@2` range kept running the first 2.x version it installed, even after an update. Servers configured by hand with `@2` need their version changed once. Fixes #35.
