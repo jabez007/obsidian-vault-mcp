@@ -1,6 +1,6 @@
 import * as fs from "fs/promises";
 import * as path from "path";
-import { assertNoteMutationAllowed, discoverNotes, loadNotePolicy, NotePolicy, NotePolicyError } from "../note-policy.js";
+import { assertNoteMutationAllowed, discoverFiles, discoverNotes, loadNotePolicy, NotePolicyError } from "../note-policy.js";
 import { getOrCreateDailyNote } from "../daily-note.js";
 import {
     applyFrontmatterUpdate,
@@ -956,7 +956,7 @@ export const obsidianTools: ObsidianTool[] = [
     {
         name: "obsidian_get_broken_links",
         description:
-            "Find all wikilinks in the vault (or a subfolder) that point to non-existent notes. Returns broken links grouped by source file.",
+            "Find all wikilinks in the vault (or a subfolder) that point to a missing note or attachment. Links in code are skipped. Returns broken links grouped by source file.",
         inputSchema: {
             type: "object",
             properties: {
@@ -976,9 +976,12 @@ export const obsidianTools: ObsidianTool[] = [
             const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
             const pattern = listNotesPattern(optionalString(args.subfolder));
             const files = await discoverNotes(vaultPath, policy, pattern);
-            const allFiles = await discoverNotes(vaultPath, new NotePolicy(''));
+            // Links to ignored notes and to attachments still work in Obsidian. A link
+            // names a note with or without its extension, and other files with it.
+            const allFiles = await discoverFiles(vaultPath, "**/*");
+            const linkNames = allFiles.flatMap((file) => file.endsWith(".md") ? [file, file.slice(0, -3)] : [file]);
             const nameSet = new Set(
-                allFiles.flatMap((file) => [path.basename(file, ".md").toLowerCase(), file.replace(/\.md$/, "").toLowerCase()]),
+                linkNames.flatMap((name) => [path.basename(name).toLowerCase(), name.toLowerCase()]),
             );
             const targetMap = new Map<string, string[]>();
             for (const file of files) {

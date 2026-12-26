@@ -18584,7 +18584,7 @@ var require_public_api = __commonJS({
     var log = require_log();
     var identity = require_identity();
     var lineCounter = require_line_counter();
-    var parser = require_parser();
+    var parser2 = require_parser();
     function parseOptions(options2) {
       const prettyErrors = options2.prettyErrors !== false;
       const lineCounter$1 = options2.lineCounter || prettyErrors && new lineCounter.LineCounter() || null;
@@ -18592,7 +18592,7 @@ var require_public_api = __commonJS({
     }
     function parseAllDocuments(source, options2 = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options2);
-      const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
+      const parser$1 = new parser2.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options2);
       const docs = Array.from(composer$1.compose(parser$1.parse(source)));
       if (prettyErrors && lineCounter2)
@@ -18606,7 +18606,7 @@ var require_public_api = __commonJS({
     }
     function parseDocument2(source, options2 = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options2);
-      const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
+      const parser$1 = new parser2.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options2);
       let doc = null;
       for (const _doc of composer$1.compose(parser$1.parse(source), true, source.length)) {
@@ -18688,7 +18688,7 @@ var require_dist = __commonJS({
     var cst = require_cst();
     var lexer = require_lexer();
     var lineCounter = require_line_counter();
-    var parser = require_parser();
+    var parser2 = require_parser();
     var publicApi = require_public_api();
     var visit = require_visit();
     exports2.Composer = composer.Composer;
@@ -18713,7 +18713,7 @@ var require_dist = __commonJS({
     exports2.CST = cst;
     exports2.Lexer = lexer.Lexer;
     exports2.LineCounter = lineCounter.LineCounter;
-    exports2.Parser = parser.Parser;
+    exports2.Parser = parser2.Parser;
     exports2.parse = publicApi.parse;
     exports2.parseAllDocuments = publicApi.parseAllDocuments;
     exports2.parseDocument = publicApi.parseDocument;
@@ -24328,21 +24328,68 @@ var init_markdown_it = __esm({
 });
 
 // src/markdown.ts
+function matchWikilinks(text2) {
+  return Array.from(text2.matchAll(WIKILINK), (match) => match[1]);
+}
+function linksInComment(html) {
+  return html.startsWith("<!--") ? matchWikilinks(html) : [];
+}
+function findWikilinks(noteContent) {
+  const bodyStart = frontmatterEnd(noteContent);
+  const frontmatterLinks = matchWikilinks(noteContent.slice(0, bodyStart));
+  const bodyLinks = parser.parse(noteContent.slice(bodyStart), {}).flatMap(({ type, content }) => {
+    if (type === "html_block") return linksInComment(content);
+    if (type !== "inline") return [];
+    const tokens = [];
+    parser.inline.parse(content, parser, {}, tokens);
+    return tokens.flatMap((token) => {
+      if (token.type === "html_inline") return linksInComment(token.content);
+      return token.type === "wikilink" ? [token.content] : [];
+    });
+  });
+  return [...frontmatterLinks, ...bodyLinks];
+}
+function dividesNote(token) {
+  return token.type === "heading_open" && token.level === 0 && token.markup.startsWith("#");
+}
 function findHeadings(noteContent) {
   const bodyStart = frontmatterEnd(noteContent);
   const body = noteContent.slice(bodyStart);
-  const lineStarts = [0, ...Array.from(body.matchAll(/\r\n?|\n/g), (match) => match.index + match[0].length)];
-  return blockParser.parse(body, {}).filter((token) => token.type === "heading_open" && token.level === 0 && token.markup.startsWith("#")).map((token) => ({ start: bodyStart + lineStarts[token.map[0]], level: token.markup.length }));
+  const lineStarts = [0, ...Array.from(body.matchAll(LINE_ENDING), (match) => match.index + match[0].length)];
+  return parser.parse(body, {}).filter(dividesNote).map((token) => ({ start: bodyStart + lineStarts[token.map[0]], level: token.markup.length }));
 }
-var blockParser;
+function classifyLines(body) {
+  const lines = body.split(LINE_ENDING).map((text2) => ({ text: text2, kind: "other" }));
+  for (const token of parser.parse(body, {})) {
+    if (dividesNote(token)) lines[token.map[0]].kind = "heading";
+    if (token.type === "fence") for (const line of lines.slice(...token.map)) line.kind = "code";
+  }
+  return lines;
+}
+var WIKILINK, WIKILINK_HERE, LINE_ENDING, MAX_NESTING, parser;
 var init_markdown = __esm({
   "src/markdown.ts"() {
     "use strict";
     init_markdown_it();
     init_frontmatter();
-    blockParser = new MarkdownItCallable("commonmark");
-    blockParser.core.ruler.enableOnly(["normalize", "block"]);
-    blockParser.block.ruler.at("html_block", (state, startLine, endLine, silent) => {
+    WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\\?\|(?:(?!\[\[).)*?)?\]\]/g;
+    WIKILINK_HERE = new RegExp(WIKILINK.source, "y");
+    LINE_ENDING = /\r\n?|\n/g;
+    MAX_NESTING = 100;
+    parser = new MarkdownItCallable("commonmark", { maxNesting: MAX_NESTING });
+    parser.core.ruler.enableOnly(["normalize", "block"]);
+    parser.block.ruler.disable("reference");
+    parser.inline.ruler.enableOnly(["text", "escape", "backticks", "link", "autolink", "html_inline"]);
+    parser.inline.ruler2.enableOnly([]);
+    parser.inline.ruler.before("link", "wikilink", (state, silent) => {
+      WIKILINK_HERE.lastIndex = state.pos;
+      const match = WIKILINK_HERE.exec(state.src);
+      if (!match) return false;
+      if (!silent) state.push("wikilink", "", 0).content = match[1];
+      state.pos = WIKILINK_HERE.lastIndex;
+      return true;
+    });
+    parser.block.ruler.at("html_block", (state, startLine, endLine, silent) => {
       const lineText = (line2) => state.src.slice(state.bMarks[line2] + state.tShift[line2], state.eMarks[line2]);
       const isIndentedCode = state.sCount[startLine] - state.blkIndent >= 4;
       const opening = /^<(!--|(script|pre|style|textarea)(?=[ \t>]|$))/i.exec(lineText(startLine));
@@ -24358,6 +24405,14 @@ var init_markdown = __esm({
       token.content = state.getLines(startLine, state.line, state.blkIndent, true);
       return true;
     }, { alt: ["paragraph", "reference", "blockquote"] });
+    parser.block.ruler.before("table", "deep_line", (state, startLine, _endLine, silent) => {
+      if (silent || state.level + 2 < MAX_NESTING) return false;
+      const token = state.push("inline", "", 0);
+      token.map = [startLine, startLine + 1];
+      token.content = state.getLines(startLine, startLine + 1, state.blkIndent, false).trim();
+      state.line = startLine + 1;
+      return true;
+    });
   }
 });
 
@@ -24446,19 +24501,12 @@ function getSafeFilePath(vaultPath, userInputPath) {
   return resolvedTarget;
 }
 function extractWikilinks(content) {
-  const regex = /\[\[(.*?)(?:\|.*?)?\]\]/g;
-  const links = [];
-  let match;
-  while ((match = regex.exec(content)) !== null) {
-    links.push(match[1]);
-  }
-  return [...new Set(links)];
+  return [...new Set(findWikilinks(content))];
 }
 function splitMarkdownByHeadingBreadcrumbs(content) {
   const blocks = [];
   const headingStack = [];
   let currentLines = [];
-  let activeFence = null;
   const flush = () => {
     const text2 = currentLines.join("\n").trim();
     if (text2.length > 0) {
@@ -24469,21 +24517,12 @@ function splitMarkdownByHeadingBreadcrumbs(content) {
     }
     currentLines = [];
   };
-  for (const line of content.split(/\r?\n/)) {
-    const fenceMatch = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-    if (activeFence) {
-      if (fenceMatch && fenceMatch[1][0] === activeFence[0] && fenceMatch[1].length >= activeFence.length) {
-        activeFence = null;
-      }
+  for (const { text: line, kind } of classifyLines(content)) {
+    if (kind === "code") {
       currentLines.push(line);
       continue;
     }
-    if (fenceMatch) {
-      activeFence = fenceMatch[1];
-      currentLines.push(line);
-      continue;
-    }
-    const headingMatch = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+    const headingMatch = kind === "heading" ? /^ {0,3}(#{1,6})\s+(.+?)\s*$/.exec(line) : null;
     if (headingMatch) {
       flush();
       const level = headingMatch[1].length;
@@ -24600,10 +24639,9 @@ async function loadNotePolicy(vaultPath) {
   }
   return new NotePolicy(text2);
 }
-async function discoverNotes(vaultPath, policy, pattern = "**/*.md") {
+async function discoverFiles(vaultPath, pattern) {
   const files = await Ze(pattern, { cwd: vaultPath, follow: true, dot: false, nocase: false, nodir: true });
   return files.filter((file2) => {
-    if (!policy.includes(file2)) return false;
     try {
       getSafeFilePath(vaultPath, file2);
       return true;
@@ -24611,6 +24649,9 @@ async function discoverNotes(vaultPath, policy, pattern = "**/*.md") {
       return false;
     }
   });
+}
+async function discoverNotes(vaultPath, policy, pattern = "**/*.md") {
+  return (await discoverFiles(vaultPath, pattern)).filter((file2) => policy.includes(file2));
 }
 function assertNoteMutationAllowed(vaultPath, relativePath) {
   const candidate = getSafeFilePath(vaultPath, relativePath);
@@ -49950,7 +49991,7 @@ Content: ${result.text}
   },
   {
     name: "obsidian_get_broken_links",
-    description: "Find all wikilinks in the vault (or a subfolder) that point to non-existent notes. Returns broken links grouped by source file.",
+    description: "Find all wikilinks in the vault (or a subfolder) that point to a missing note or attachment. Links in code are skipped. Returns broken links grouped by source file.",
     inputSchema: {
       type: "object",
       properties: {
@@ -49969,9 +50010,10 @@ Content: ${result.text}
       const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
       const pattern = listNotesPattern(optionalString(args.subfolder));
       const files = await discoverNotes(vaultPath, policy, pattern);
-      const allFiles = await discoverNotes(vaultPath, new NotePolicy(""));
+      const allFiles = await discoverFiles(vaultPath, "**/*");
+      const linkNames = allFiles.flatMap((file2) => file2.endsWith(".md") ? [file2, file2.slice(0, -3)] : [file2]);
       const nameSet = new Set(
-        allFiles.flatMap((file2) => [path4.basename(file2, ".md").toLowerCase(), file2.replace(/\.md$/, "").toLowerCase()])
+        linkNames.flatMap((name) => [path4.basename(name).toLowerCase(), name.toLowerCase()])
       );
       const targetMap = /* @__PURE__ */ new Map();
       for (const file2 of files) {

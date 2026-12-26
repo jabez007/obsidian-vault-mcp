@@ -80,6 +80,27 @@ describe('vault ignore policy', () => {
     expect(() => new NotePolicy('a\0b')).toThrow(`${IGNORE_FILE_NAME}:1`);
   });
 
+  it('accepts links to existing files of any type and reports only missing ones', async () => {
+    await write('files/Guide.PDF');
+    await write('files/image.png');
+    await write('board.canvas');
+    await write('private/scan.pdf');
+    await write('.obsidian/hidden.pdf');
+    await write('Release 1.2.md');
+    await write(IGNORE_FILE_NAME, '/private/');
+    await write('note.md', [
+      '[[Guide.pdf]] [[files/Guide.pdf#page=3|the guide]] ![[image.png|100]] [[board.canvas]] [[scan.pdf]]',
+      '[[note.md]] [[Release 1.2]] [[Release 1.2.md]]',
+      '[[gone.pdf]] [[other/image.png]] [[image]] [[hidden.pdf]]',
+    ].join('\n'));
+
+    const { content } = await dispatchMcpTool('obsidian_get_broken_links', {}, context());
+
+    expect(content[0].text.match(/\[\[.*?\]\]/g)).toEqual([
+      '[[gone.pdf]]', '[[other/image.png]]', '[[image]]', '[[hidden.pdf]]',
+    ]);
+  });
+
   it('excludes notes from every discovery tool and RAG while retaining them as existing link targets', async () => {
     await write('note.md', text + ' [[drafts/target]] [[missing]]');
     await write('drafts/target.md', text + ' [[note]]');
