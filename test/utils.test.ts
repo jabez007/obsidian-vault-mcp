@@ -65,6 +65,8 @@ describe('extractWikilinks', () => {
     ['a footnote that is only a link', 'Text[^1]\n\n[^1]: [[Real]]'],
     ['a heading', '## [[Real]]'],
     ['a table', '| a | b |\n| - | - |\n| 1 | [[Real]] |'],
+    ['a table, with an alias', '| a |\n| - |\n| [[Real\\|alias]] |'],
+    ['a table, with an image size', '| a |\n| - |\n| ![[Real\\|100]] |'],
     ['a nested list', '- a\n    - b\n        - [[Real]]'],
     ['a callout', '> [!note]\n> [[Real]]'],
     ['an HTML block', '<details>\n[[Real]]\n</details>'],

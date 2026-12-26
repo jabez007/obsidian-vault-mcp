@@ -2,8 +2,9 @@ import MarkdownIt from 'markdown-it';
 import { frontmatterEnd } from './frontmatter.js';
 
 // A match stops at the next `[[` or line end. Without that limit, a line with
-// many unclosed links takes minutes to search.
-const WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\|(?:(?!\[\[).)*?)?\]\]/g;
+// many unclosed links takes minutes to search. Inside a table, the `|` before an
+// alias is written `\|`.
+const WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\\?\|(?:(?!\[\[).)*?)?\]\]/g;
 const WIKILINK_HERE = new RegExp(WIKILINK.source, 'y');
 
 type Token = ReturnType<typeof parser.parse>[number];

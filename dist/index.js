@@ -24361,7 +24361,7 @@ var init_markdown = __esm({
     "use strict";
     init_markdown_it();
     init_frontmatter();
-    WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\|(?:(?!\[\[).)*?)?\]\]/g;
+    WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\\?\|(?:(?!\[\[).)*?)?\]\]/g;
     WIKILINK_HERE = new RegExp(WIKILINK.source, "y");
     LINE_ENDING = /\r\n?|\n/g;
     parser = new MarkdownItCallable("commonmark");
