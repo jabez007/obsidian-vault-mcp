@@ -24328,13 +24328,24 @@ var init_markdown_it = __esm({
 });
 
 // src/markdown.ts
+function matchWikilinks(text2) {
+  return Array.from(text2.matchAll(WIKILINK), (match) => match[1]);
+}
+function linksInComment(html) {
+  return html.startsWith("<!--") ? matchWikilinks(html) : [];
+}
 function findWikilinks(noteContent) {
   const bodyStart = frontmatterEnd(noteContent);
-  const frontmatterLinks = Array.from(noteContent.slice(0, bodyStart).matchAll(WIKILINK), (match) => match[1]);
-  const bodyLinks = parser.parse(noteContent.slice(bodyStart), {}).filter(({ type }) => type === "inline" || type === "html_block").flatMap(({ content }) => {
+  const frontmatterLinks = matchWikilinks(noteContent.slice(0, bodyStart));
+  const bodyLinks = parser.parse(noteContent.slice(bodyStart), {}).flatMap(({ type, content }) => {
+    if (type === "html_block") return linksInComment(content);
+    if (type !== "inline") return [];
     const tokens = [];
     parser.inline.parse(content, parser, {}, tokens);
-    return tokens.filter(({ type }) => type === "wikilink").map((token) => token.content);
+    return tokens.flatMap((token) => {
+      if (token.type === "html_inline") return linksInComment(token.content);
+      return token.type === "wikilink" ? [token.content] : [];
+    });
   });
   return [...frontmatterLinks, ...bodyLinks];
 }
@@ -24355,7 +24366,7 @@ function classifyLines(body) {
   }
   return lines;
 }
-var WIKILINK, WIKILINK_HERE, LINE_ENDING, parser;
+var WIKILINK, WIKILINK_HERE, LINE_ENDING, MAX_NESTING, parser;
 var init_markdown = __esm({
   "src/markdown.ts"() {
     "use strict";
@@ -24364,12 +24375,13 @@ var init_markdown = __esm({
     WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\\?\|(?:(?!\[\[).)*?)?\]\]/g;
     WIKILINK_HERE = new RegExp(WIKILINK.source, "y");
     LINE_ENDING = /\r\n?|\n/g;
-    parser = new MarkdownItCallable("commonmark");
+    MAX_NESTING = 100;
+    parser = new MarkdownItCallable("commonmark", { maxNesting: MAX_NESTING });
     parser.core.ruler.enableOnly(["normalize", "block"]);
     parser.block.ruler.disable("reference");
-    parser.inline.ruler.enableOnly(["text", "escape", "backticks"]);
+    parser.inline.ruler.enableOnly(["text", "escape", "backticks", "link", "autolink", "html_inline"]);
     parser.inline.ruler2.enableOnly([]);
-    parser.inline.ruler.push("wikilink", (state, silent) => {
+    parser.inline.ruler.before("link", "wikilink", (state, silent) => {
       WIKILINK_HERE.lastIndex = state.pos;
       const match = WIKILINK_HERE.exec(state.src);
       if (!match) return false;
@@ -24393,6 +24405,14 @@ var init_markdown = __esm({
       token.content = state.getLines(startLine, state.line, state.blkIndent, true);
       return true;
     }, { alt: ["paragraph", "reference", "blockquote"] });
+    parser.block.ruler.before("table", "deep_line", (state, startLine, _endLine, silent) => {
+      if (silent || state.level + 2 < MAX_NESTING) return false;
+      const token = state.push("inline", "", 0);
+      token.map = [startLine, startLine + 1];
+      token.content = state.getLines(startLine, startLine + 1, state.blkIndent, false).trim();
+      state.line = startLine + 1;
+      return true;
+    });
   }
 });
 

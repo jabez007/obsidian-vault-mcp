@@ -55,6 +55,8 @@ describe('extractWikilinks', () => {
     ['a code block with Windows line endings', '```\r\n[[ -f x ]]\r\n```\r\n\r\n[[Real]]'],
     ['a code span', 'Use `[[ -f x ]]` or [[Real]].'],
     ['a code span with backticks in it', 'Use `` a ` [[ -f x ]] `` or [[Real]].'],
+    ['a code span with an HTML comment in it', 'Use `<!-- [[ -f x ]] -->` or [[Real]].'],
+    ['a pre element', '<pre><code>\n[[ -f x ]]\n\n[[ -f y ]]\n</code></pre>\n\n[[Real]]'],
     ['a code span over two lines', 'Use `a\n[[ -f x ]]` or [[Real]].'],
   ])('skips %s', (_name, content) => {
     expect(extractWikilinks(content)).toEqual(['Real']);
@@ -75,6 +77,14 @@ describe('extractWikilinks', () => {
     ['text after a backtick that is never closed', 'A ` and [[Real]]'],
     ['text between escaped backticks', 'A \\`[[Real]]\\`'],
     ['text between backticks in separate paragraphs', 'A ` b\n\n[[Real]]\n\nc ` d'],
+    ['text after a URL with a backtick', '[x](https://example.com/`) [[Real]] `code`'],
+    ['text after an HTML attribute with a backtick', 'a <span title="`">[[Real]]</span> `code`'],
+    ['the text of a Markdown link', '[see [[Real]]](https://example.com)'],
+    ['front of parentheses', '[[Real]](text)'],
+    ['an HTML comment in a line', 'a <!-- [[Real]] --> b'],
+    ['an HTML comment', '<!--\n[[Real]]\n-->'],
+    ['a list 200 levels deep', Array.from({ length: 200 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n') + ' [[Real]]'],
+    ['text after a list 200 levels deep', Array.from({ length: 200 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n') + '\n\n[[Real]]'],
     ['text after a link that is never closed', 'A [[ b and [[Real]]'],
   ])('finds a link in %s', (_name, content) => {
     expect(extractWikilinks(content)).toEqual(['Real']);

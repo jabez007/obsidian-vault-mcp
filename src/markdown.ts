@@ -12,16 +12,21 @@ type Token = ReturnType<typeof parser.parse>[number];
 // The parser counts a line at each of these line endings.
 const LINE_ENDING = /\r\n?|\n/g;
 
-// Only two passes are needed: one finds blocks, and the other finds code spans
-// and wikilinks in the text of a block. Skipping the rest keeps large notes fast.
-const parser = new MarkdownIt('commonmark');
+// One list level counts as two, and one quote level as one.
+const MAX_NESTING = 100;
+
+// Only two passes are needed: one finds blocks, and the other finds wikilinks
+// in the text of a block. The second also reads code spans, HTML tags, and link
+// URLs, so that a backtick in a tag or URL doesn't start a code span.
+const parser = new MarkdownIt('commonmark', { maxNesting: MAX_NESTING });
 parser.core.ruler.enableOnly(['normalize', 'block']);
 // A link reference definition has no output, and `[^1]: [[Note]]` looks like
 // one. In Obsidian that line is a footnote with a link in it.
 parser.block.ruler.disable('reference');
-parser.inline.ruler.enableOnly(['text', 'escape', 'backticks']);
+parser.inline.ruler.enableOnly(['text', 'escape', 'backticks', 'link', 'autolink', 'html_inline']);
 parser.inline.ruler2.enableOnly([]);
-parser.inline.ruler.push('wikilink', (state, silent) => {
+// This comes before `link`, which would read `[[Note]](text)` as a normal link.
+parser.inline.ruler.before('link', 'wikilink', (state, silent) => {
   WIKILINK_HERE.lastIndex = state.pos;
   const match = WIKILINK_HERE.exec(state.src);
   if (!match) return false;
@@ -54,21 +59,46 @@ parser.block.ruler.at('html_block', (state, startLine, endLine, silent) => {
   return true;
 }, { alt: ['paragraph', 'reference', 'blockquote'] });
 
+// At its nesting limit, the parser drops the rest of the note, so an edit to a
+// section with a very deep list would overwrite every section after it. This
+// rule runs just before that point and reads each line as plain text instead.
+parser.block.ruler.before('table', 'deep_line', (state, startLine, _endLine, silent) => {
+  if (silent || state.level + 2 < MAX_NESTING) return false;
+  const token = state.push('inline', '', 0);
+  token.map = [startLine, startLine + 1];
+  token.content = state.getLines(startLine, startLine + 1, state.blkIndent, false).trim();
+  state.line = startLine + 1;
+  return true;
+});
+
+function matchWikilinks(text: string): string[] {
+  return Array.from(text.matchAll(WIKILINK), match => match[1]);
+}
+
+/** Find the wikilinks in an HTML comment. Other HTML, such as `<pre>`, gives none. */
+function linksInComment(html: string): string[] {
+  return html.startsWith('<!--') ? matchWikilinks(html) : [];
+}
+
 /**
  * Find the target of each wikilink in a note, in order. `[[Note|alias]]` gives
  * `Note`. Links in code blocks and code spans are left out.
  */
 export function findWikilinks(noteContent: string): string[] {
   const bodyStart = frontmatterEnd(noteContent);
-  const frontmatterLinks = Array.from(noteContent.slice(0, bodyStart).matchAll(WIKILINK), match => match[1]);
+  const frontmatterLinks = matchWikilinks(noteContent.slice(0, bodyStart));
 
   const bodyLinks = parser.parse(noteContent.slice(bodyStart), {})
-    .filter(({ type }) => type === 'inline' || type === 'html_block')
-    .flatMap(({ content }) => {
+    .flatMap(({ type, content }) => {
+      if (type === 'html_block') return linksInComment(content);
+      if (type !== 'inline') return [];
       // A list shared between blocks makes the parser slower with each block.
       const tokens: Token[] = [];
       parser.inline.parse(content, parser, {}, tokens);
-      return tokens.filter(({ type }) => type === 'wikilink').map(token => token.content);
+      return tokens.flatMap(token => {
+        if (token.type === 'html_inline') return linksInComment(token.content);
+        return token.type === 'wikilink' ? [token.content] : [];
+      });
     });
   return [...frontmatterLinks, ...bodyLinks];
 }
