@@ -24601,10 +24601,9 @@ async function loadNotePolicy(vaultPath) {
   }
   return new NotePolicy(text2);
 }
-async function discoverNotes(vaultPath, policy, pattern = "**/*.md") {
+async function discoverFiles(vaultPath, pattern) {
   const files = await Ze(pattern, { cwd: vaultPath, follow: true, dot: false, nocase: false, nodir: true });
   return files.filter((file2) => {
-    if (!policy.includes(file2)) return false;
     try {
       getSafeFilePath(vaultPath, file2);
       return true;
@@ -24612,6 +24611,9 @@ async function discoverNotes(vaultPath, policy, pattern = "**/*.md") {
       return false;
     }
   });
+}
+async function discoverNotes(vaultPath, policy, pattern = "**/*.md") {
+  return (await discoverFiles(vaultPath, pattern)).filter((file2) => policy.includes(file2));
 }
 function assertNoteMutationAllowed(vaultPath, relativePath) {
   const candidate = getSafeFilePath(vaultPath, relativePath);

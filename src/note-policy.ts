@@ -85,12 +85,16 @@ export async function loadNotePolicy(vaultPath: string): Promise<NotePolicy> {
   return new NotePolicy(text);
 }
 
-export async function discoverNotes(vaultPath: string, policy: NotePolicy, pattern = '**/*.md'): Promise<string[]> {
+/** Find files in the vault that match a glob pattern. Leaves out hidden files and links that lead outside the vault. */
+export async function discoverFiles(vaultPath: string, pattern: string): Promise<string[]> {
   const files = await glob(pattern, { cwd: vaultPath, follow: true, dot: false, nocase: false, nodir: true });
   return files.filter(file => {
-    if (!policy.includes(file)) return false;
     try { getSafeFilePath(vaultPath, file); return true; } catch { return false; }
   });
+}
+
+export async function discoverNotes(vaultPath: string, policy: NotePolicy, pattern = '**/*.md'): Promise<string[]> {
+  return (await discoverFiles(vaultPath, pattern)).filter(file => policy.includes(file));
 }
 
 export function assertNoteMutationAllowed(vaultPath: string, relativePath: string): void {
