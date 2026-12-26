@@ -6,6 +6,11 @@ import { frontmatterEnd } from './frontmatter.js';
 const WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\|(?:(?!\[\[).)*?)?\]\]/g;
 const WIKILINK_HERE = new RegExp(WIKILINK.source, 'y');
 
+type Token = ReturnType<typeof parser.parse>[number];
+
+// The parser counts a line at each of these line endings.
+const LINE_ENDING = /\r\n?|\n/g;
+
 // Only two passes are needed: one finds blocks, and the other finds code spans
 // and wikilinks in the text of a block. Skipping the rest keeps large notes fast.
 const parser = new MarkdownIt('commonmark');
@@ -23,25 +28,6 @@ parser.inline.ruler.push('wikilink', (state, silent) => {
   state.pos = WIKILINK_HERE.lastIndex;
   return true;
 });
-
-/**
- * Find the target of each wikilink in a note, in order. `[[Note|alias]]` gives
- * `Note`. Links in code blocks and code spans are left out.
- */
-export function findWikilinks(noteContent: string): string[] {
-  const bodyStart = frontmatterEnd(noteContent);
-  const frontmatterLinks = Array.from(noteContent.slice(0, bodyStart).matchAll(WIKILINK), match => match[1]);
-
-  const bodyLinks = parser.parse(noteContent.slice(bodyStart), {})
-    .filter(({ type }) => type === 'inline' || type === 'html_block')
-    .flatMap(({ content }) => {
-      // A list shared between blocks makes the parser slower with each block.
-      const tokens: ReturnType<typeof parser.parse> = [];
-      parser.inline.parse(content, parser, {}, tokens);
-      return tokens.filter(({ type }) => type === 'wikilink').map(token => token.content);
-    });
-  return [...frontmatterLinks, ...bodyLinks];
-}
 
 // In CommonMark, a tag such as `</details>` turns every line up to the next blank
 // line into HTML, even a heading. Obsidian's editor still shows that heading, so
@@ -68,6 +54,30 @@ parser.block.ruler.at('html_block', (state, startLine, endLine, silent) => {
 }, { alt: ['paragraph', 'reference', 'blockquote'] });
 
 /**
+ * Find the target of each wikilink in a note, in order. `[[Note|alias]]` gives
+ * `Note`. Links in code blocks and code spans are left out.
+ */
+export function findWikilinks(noteContent: string): string[] {
+  const bodyStart = frontmatterEnd(noteContent);
+  const frontmatterLinks = Array.from(noteContent.slice(0, bodyStart).matchAll(WIKILINK), match => match[1]);
+
+  const bodyLinks = parser.parse(noteContent.slice(bodyStart), {})
+    .filter(({ type }) => type === 'inline' || type === 'html_block')
+    .flatMap(({ content }) => {
+      // A list shared between blocks makes the parser slower with each block.
+      const tokens: Token[] = [];
+      parser.inline.parse(content, parser, {}, tokens);
+      return tokens.filter(({ type }) => type === 'wikilink').map(token => token.content);
+    });
+  return [...frontmatterLinks, ...bodyLinks];
+}
+
+/** Check for a `#` heading that isn't inside a list or quote. */
+function dividesNote(token: Token): boolean {
+  return token.type === 'heading_open' && token.level === 0 && token.markup.startsWith('#');
+}
+
+/**
  * Find the `#` headings of a note, in order. `start` is the offset of the
  * heading's line.
  *
@@ -79,10 +89,23 @@ parser.block.ruler.at('html_block', (state, startLine, endLine, silent) => {
 export function findHeadings(noteContent: string): { start: number; level: number }[] {
   const bodyStart = frontmatterEnd(noteContent);
   const body = noteContent.slice(bodyStart);
-  // The parser counts a line at each of these line endings.
-  const lineStarts = [0, ...Array.from(body.matchAll(/\r\n?|\n/g), match => match.index + match[0].length)];
+  const lineStarts = [0, ...Array.from(body.matchAll(LINE_ENDING), match => match.index + match[0].length)];
 
   return parser.parse(body, {})
-    .filter(token => token.type === 'heading_open' && token.level === 0 && token.markup.startsWith('#'))
+    .filter(dividesNote)
     .map(token => ({ start: bodyStart + lineStarts[token.map![0]], level: token.markup.length }));
+}
+
+/**
+ * Split a note body into lines, and mark each line that is a `#` heading or part
+ * of a fenced code block. The body must not include frontmatter. Headings
+ * follow the same rules as in `findHeadings`.
+ */
+export function classifyLines(body: string): { text: string; kind: 'heading' | 'code' | 'other' }[] {
+  const lines = body.split(LINE_ENDING).map(text => ({ text, kind: 'other' as 'heading' | 'code' | 'other' }));
+  for (const token of parser.parse(body, {})) {
+    if (dividesNote(token)) lines[token.map![0]].kind = 'heading';
+    if (token.type === 'fence') for (const line of lines.slice(...token.map!)) line.kind = 'code';
+  }
+  return lines;
 }

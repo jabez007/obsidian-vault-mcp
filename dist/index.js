@@ -24338,13 +24338,24 @@ function findWikilinks(noteContent) {
   });
   return [...frontmatterLinks, ...bodyLinks];
 }
+function dividesNote(token) {
+  return token.type === "heading_open" && token.level === 0 && token.markup.startsWith("#");
+}
 function findHeadings(noteContent) {
   const bodyStart = frontmatterEnd(noteContent);
   const body = noteContent.slice(bodyStart);
-  const lineStarts = [0, ...Array.from(body.matchAll(/\r\n?|\n/g), (match) => match.index + match[0].length)];
-  return parser.parse(body, {}).filter((token) => token.type === "heading_open" && token.level === 0 && token.markup.startsWith("#")).map((token) => ({ start: bodyStart + lineStarts[token.map[0]], level: token.markup.length }));
+  const lineStarts = [0, ...Array.from(body.matchAll(LINE_ENDING), (match) => match.index + match[0].length)];
+  return parser.parse(body, {}).filter(dividesNote).map((token) => ({ start: bodyStart + lineStarts[token.map[0]], level: token.markup.length }));
 }
-var WIKILINK, WIKILINK_HERE, parser;
+function classifyLines(body) {
+  const lines = body.split(LINE_ENDING).map((text2) => ({ text: text2, kind: "other" }));
+  for (const token of parser.parse(body, {})) {
+    if (dividesNote(token)) lines[token.map[0]].kind = "heading";
+    if (token.type === "fence") for (const line of lines.slice(...token.map)) line.kind = "code";
+  }
+  return lines;
+}
+var WIKILINK, WIKILINK_HERE, LINE_ENDING, parser;
 var init_markdown = __esm({
   "src/markdown.ts"() {
     "use strict";
@@ -24352,6 +24363,7 @@ var init_markdown = __esm({
     init_frontmatter();
     WIKILINK = /\[\[((?:(?!\[\[)[^|\r\n])*?)(?:\|(?:(?!\[\[).)*?)?\]\]/g;
     WIKILINK_HERE = new RegExp(WIKILINK.source, "y");
+    LINE_ENDING = /\r\n?|\n/g;
     parser = new MarkdownItCallable("commonmark");
     parser.core.ruler.enableOnly(["normalize", "block"]);
     parser.block.ruler.disable("reference");
@@ -24475,7 +24487,6 @@ function splitMarkdownByHeadingBreadcrumbs(content) {
   const blocks = [];
   const headingStack = [];
   let currentLines = [];
-  let activeFence = null;
   const flush = () => {
     const text2 = currentLines.join("\n").trim();
     if (text2.length > 0) {
@@ -24486,21 +24497,12 @@ function splitMarkdownByHeadingBreadcrumbs(content) {
     }
     currentLines = [];
   };
-  for (const line of content.split(/\r?\n/)) {
-    const fenceMatch = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-    if (activeFence) {
-      if (fenceMatch && fenceMatch[1][0] === activeFence[0] && fenceMatch[1].length >= activeFence.length) {
-        activeFence = null;
-      }
+  for (const { text: line, kind } of classifyLines(content)) {
+    if (kind === "code") {
       currentLines.push(line);
       continue;
     }
-    if (fenceMatch) {
-      activeFence = fenceMatch[1];
-      currentLines.push(line);
-      continue;
-    }
-    const headingMatch = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+    const headingMatch = kind === "heading" ? /^ {0,3}(#{1,6})\s+(.+?)\s*$/.exec(line) : null;
     if (headingMatch) {
       flush();
       const level = headingMatch[1].length;

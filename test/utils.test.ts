@@ -158,6 +158,32 @@ describe('splitMarkdownByHeadingBreadcrumbs', () => {
       { text: 'After the fence.', headingPath: 'Setup' },
     ]);
   });
+
+  it.each([
+    ['a code block in a list item', '- ```bash\n  # comment\n\n  npm ci\n  ```'],
+    ['a code block in a nested list item', '- a\n    - b\n\n        ```bash\n        # comment\n\n        npm ci\n        ```'],
+    ['a code block that shows an opening fence', '````md\n```js\n# comment\n\nnpm ci\n```\n````'],
+    ['a code block whose content looks like another opening fence', '```md\n```js\n# comment\n\nnpm ci\n```'],
+    ['a line that starts with inline code', '```# comment``` is inline'],
+    ['an HTML comment', '<!--\n# comment\n-->'],
+  ])('keeps %s together and finds the next heading', (_name, block) => {
+    for (const eol of ['\n', '\r\n']) {
+      const blocks = splitMarkdownByHeadingBreadcrumbs(`# Setup\n\n${block}\n\n## Next\n\nText.\n`.replace(/\n/g, eol));
+      expect(blocks.at(-1)).toEqual({ text: 'Text.', headingPath: 'Setup > Next' });
+      expect(blocks.filter(({ text }) => text.includes('comment'))).toEqual([
+        { text: expect.stringContaining(block.includes('npm ci') ? 'npm ci' : 'comment'), headingPath: 'Setup' },
+      ]);
+    }
+  });
+
+  it('reads a body that opens with a rule as text, not frontmatter', () => {
+    expect(splitMarkdownByHeadingBreadcrumbs('---\n\n# One\n\nFirst.\n\n---\n\nSecond.')).toEqual([
+      { text: '---', headingPath: '' },
+      { text: 'First.', headingPath: 'One' },
+      { text: '---', headingPath: 'One' },
+      { text: 'Second.', headingPath: 'One' },
+    ]);
+  });
 });
 
 describe('insertAtHeading', () => {

@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { updateFrontmatter } from './frontmatter.js';
-import { findHeadings, findWikilinks } from './markdown.js';
+import { classifyLines, findHeadings, findWikilinks } from './markdown.js';
 
 export function getFirstEnv(...keys: string[]): string | null {
   for (const key of keys) {
@@ -145,7 +145,6 @@ export function splitMarkdownByHeadingBreadcrumbs(content: string): MarkdownBrea
   const blocks: MarkdownBreadcrumbBlock[] = [];
   const headingStack: Array<{ level: number; text: string }> = [];
   let currentLines: string[] = [];
-  let activeFence: string | null = null;
 
   const flush = () => {
     const text = currentLines.join('\n').trim();
@@ -158,26 +157,13 @@ export function splitMarkdownByHeadingBreadcrumbs(content: string): MarkdownBrea
     currentLines = [];
   };
 
-  for (const line of content.split(/\r?\n/)) {
-    const fenceMatch = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-    if (activeFence) {
-      if (
-        fenceMatch &&
-        fenceMatch[1][0] === activeFence[0] &&
-        fenceMatch[1].length >= activeFence.length
-      ) {
-        activeFence = null;
-      }
-      currentLines.push(line);
-      continue;
-    }
-    if (fenceMatch) {
-      activeFence = fenceMatch[1];
+  for (const { text: line, kind } of classifyLines(content)) {
+    if (kind === 'code') {
       currentLines.push(line);
       continue;
     }
 
-    const headingMatch = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+    const headingMatch = kind === 'heading' ? /^ {0,3}(#{1,6})\s+(.+?)\s*$/.exec(line) : null;
     if (headingMatch) {
       flush();
       const level = headingMatch[1].length;
