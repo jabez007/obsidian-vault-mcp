@@ -114,8 +114,14 @@ describe('findSectionRange', () => {
     ['a code block', '```md\n## Log\nexample\n```\n\n'],
     ['a code block in a list item', '- ```md\n  x\n  ```\n\n'],
     ['a frontmatter comment', '---\n## Log\ntags: [a]\n---\n\n'],
+    ['a comment in frontmatter that names its language', '---yaml\n## Log\ntags: [a]\n---\n\n'],
+    ['a comment in frontmatter that opens with extra spaces', '---  \r\n## Log\r\ntags: [a]\r\n---\r\n\r\n'],
   ])('finds the heading after %s', (_kind, before) => {
     expect(sectionText(`${before}## Log\n\nreal\n`, 'Log')).toBe('## Log\n\nreal\n');
+  });
+
+  it('finds a heading between a first line that only starts with dashes and a later rule', () => {
+    expect(sectionText('--- intro\n\n## Log\n\nbody\n\n---\n\n## End\n', 'Log')).toBe('## Log\n\nbody\n\n---\n\n');
   });
 
   it.each([
