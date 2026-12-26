@@ -39,7 +39,7 @@ When Claude Code installs or updates the plugin, it installs the npm dependencie
 To add only the MCP server, without skills or the hook:
 
 ```sh
-claude mcp add obsidian-vault-mcp -- npx -y @jabez007/obsidian-vault-mcp@2.4.3
+claude mcp add obsidian-vault-mcp -- npx -y @jabez007/obsidian-vault-mcp@2.4.4
 ```
 
 ### Codex
@@ -55,7 +55,7 @@ Then open `/plugins` in Codex, choose the `Obsidian Vault MCP Repo` marketplace,
 To add only the MCP server:
 
 ```sh
-codex mcp add obsidian-vault-mcp -- npx -y @jabez007/obsidian-vault-mcp@2.4.3
+codex mcp add obsidian-vault-mcp -- npx -y @jabez007/obsidian-vault-mcp@2.4.4
 ```
 
 ### OpenCode
@@ -68,7 +68,7 @@ Add the server to `opencode.json` in your project or to `~/.config/opencode/open
   "mcp": {
     "obsidian-vault-mcp": {
       "type": "local",
-      "command": ["npx", "-y", "@jabez007/obsidian-vault-mcp@2.4.3"],
+      "command": ["npx", "-y", "@jabez007/obsidian-vault-mcp@2.4.4"],
       "enabled": true,
       "timeout": 30000
     }
@@ -93,7 +93,7 @@ Add this server to the host's MCP configuration:
   "mcpServers": {
     "obsidian-vault-mcp": {
       "command": "npx",
-      "args": ["-y", "@jabez007/obsidian-vault-mcp@2.4.3"]
+      "args": ["-y", "@jabez007/obsidian-vault-mcp@2.4.4"]
     }
   }
 }
@@ -176,10 +176,10 @@ The first time you use a tool, the server can persist `vault_path`, `workspace_p
     - Otherwise, it defaults to a **Hashed Global Cache** in `~/.obsidian-vault-mcp/vaults/<vault_identifier>/`.
   - On first access, if `.gemini-obsidian` exists and `.obsidian-vault-mcp` does not, the server automatically migrates the old storage directory to the neutral name so existing indexes are preserved.
 - **Cache Reset**: If you suspect the index is corrupted or want a fresh start, you can manually delete the vault-specific folder (`.obsidian-vault-mcp/vaults/<vault_identifier>`) in your workspace or the corresponding entry in the global cache. The next time you run `obsidian_rag_index`, it will be recreated.
-- **Rebuild After Upgrading to 2.0.0**: version 2.0.0 replaced the embedding library (`@xenova/transformers` → `@huggingface/transformers`). Existing indexes still load — the model and its 384 dimensions are unchanged — but vectors embedded by the new stack are not numerically identical to old ones, so an index mixing pre- and post-upgrade chunks quietly degrades ranking quality. Run a one-time full rebuild after upgrading: `npx -y @jabez007/obsidian-vault-mcp@2.4.3 obsidian_rag_index --force_reindex`.
+- **Rebuild After Upgrading to 2.0.0**: version 2.0.0 replaced the embedding library (`@xenova/transformers` → `@huggingface/transformers`). Existing indexes still load — the model and its 384 dimensions are unchanged — but vectors embedded by the new stack are not numerically identical to old ones, so an index mixing pre- and post-upgrade chunks quietly degrades ranking quality. Run a one-time full rebuild after upgrading: `npx -y @jabez007/obsidian-vault-mcp@2.4.4 obsidian_rag_index --force_reindex`.
 - **Index Schema Migrations**: The index layout is stamped with a schema version (`schema-version.json`). After an upgrade that changes the layout (for example, the clean-text/heading-breadcrumb columns), both indexing and querying refuse with a message asking for a one-time `obsidian_rag_index` run with `force_reindex=true`; the rebuild restamps the version and everything resumes normally.
 - **Index Coordination & Freshness**: Each vault index directory uses an advisory `index.lock` to coordinate queries, indexing, and snapshot preparation across processes. Queries wait for an active writer or exporter, subject to `OBSIDIAN_INDEX_LOCK_WAIT_MS`, which defaults to 30 seconds. Queries compare markdown file counts and mtimes against the last successful index metadata. Changes made directly in Obsidian can produce results with a stale-index notice. Restores that preserve both the file count and older timestamps remain invisible to this heuristic. Run `obsidian_rag_index` with `force_reindex` after those restores. Ignore-rule changes have a separate fingerprint check and block queries until reconciliation succeeds.
-- **Module Not Found Error**: If you see an error like `Cannot find module '@lancedb/lancedb'` in the Claude Code plugin, run `/plugin update obsidian-vault-mcp@obsidian-vault-mcp` to retry the dependency install. On other hosts, launch through `npx -y @jabez007/obsidian-vault-mcp@2.4.3` so npm installs runtime dependencies. For local development, run `npm install && npm run build`.
+- **Module Not Found Error**: If you see an error like `Cannot find module '@lancedb/lancedb'` in the Claude Code plugin, run `/plugin update obsidian-vault-mcp@obsidian-vault-mcp` to retry the dependency install. On other hosts, launch through `npx -y @jabez007/obsidian-vault-mcp@2.4.4` so npm installs runtime dependencies. For local development, run `npm install && npm run build`.
 - **Logs**: Since this runs as an MCP server, errors are typically output to stderr.
 
 If the session hook reports `RAG index refresh failed`, open the log path included in its message. The hook keeps the five newest failure logs, each limited to the last 64 KiB of diagnostics, under `${CLAUDE_PLUGIN_DATA}/logs`. Other hosts use `${XDG_STATE_HOME}/obsidian-vault-mcp/logs`, or `~/.local/state/obsidian-vault-mcp/logs` when `XDG_STATE_HOME` is unset. Logs include stderr, the CLI response, and exit status. Successful runs do not retain a log.
@@ -307,7 +307,7 @@ Maintenance retains seven days of table history and leaves unverified-file delet
 > [!WARNING]
 > Initial semantic indexing can be time- and resource-intensive, especially on large vaults.
 > For first-time indexing on larger vaults, prefer running indexing directly:
-> `npx -y @jabez007/obsidian-vault-mcp@2.4.3 obsidian_rag_index`
+> `npx -y @jabez007/obsidian-vault-mcp@2.4.4 obsidian_rag_index`
 
 For large vaults, you can tune indexing throughput and chunk size with environment variables. Neutral names are preferred, but the Gemini-prefixed names still work:
 
@@ -322,7 +322,7 @@ Example preset for very large vaults:
 OBSIDIAN_EMBED_BATCH_SIZE=48 \
 OBSIDIAN_TARGET_CHUNK_CHARS=900 \
 OBSIDIAN_MIN_CHUNK_CHARS=60 \
-npx -y @jabez007/obsidian-vault-mcp@2.4.3 obsidian_rag_index
+npx -y @jabez007/obsidian-vault-mcp@2.4.4 obsidian_rag_index
 ```
 
 ## Host files
