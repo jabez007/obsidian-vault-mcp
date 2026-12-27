@@ -1,3 +1,25 @@
+# Release v2.4.4
+
+## Summary
+
+Version 2.4.4 fixes section edits that could damage a note, and false reports of broken links. `obsidian_replace_section` and `obsidian_insert_at_heading` treated `#` lines in code blocks, HTML comments, and frontmatter as headings. An edit could cut a code block in half, put text in a code example, or overwrite the end of the frontmatter.
+
+## Highlights
+
+- Section edits find only real headings. If a heading appears only in code, a comment, or frontmatter, `obsidian_replace_section` returns an error and `obsidian_insert_at_heading` adds a new section at the end of the note.
+- `obsidian_get_links` and `obsidian_get_broken_links` skip `[[...]]` in code, such as Bash conditions and Mermaid nodes. They also read `[[note\|alias]]` in a table as a link to `note`.
+- `obsidian_get_broken_links` accepts links to any file that exists in the vault, such as PDFs, images, and canvases.
+- A note with a long line of unclosed `[[` links no longer makes the server stop responding when either of those tools reads it.
+- Search results show the right heading path in notes with a code block in a list item.
+
+## Upgrade
+
+Update the plugin or extension, then restart your MCP host. If you configured the server by hand with `npx`, change the version in the host's configuration to `@2.4.4` before you restart.
+
+Existing indexes keep working. Notes that are already indexed keep their old heading paths until they change. To update all of them, run `obsidian_rag_index` with `force_reindex`.
+
+---
+
 # Release v2.4.3
 
 ## Summary

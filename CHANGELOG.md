@@ -4,7 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.4.4] - 2026-12-26
+
 - Find only real headings in `obsidian_replace_section` and `obsidian_insert_at_heading`. Earlier versions also matched `#` lines in code blocks, HTML comments, and frontmatter, so an edit could cut a code block in half or overwrite frontmatter. When a heading appears only in one of those places, `obsidian_replace_section` now returns an error and `obsidian_insert_at_heading` adds a new section.
+- Skip `[[...]]` in code blocks and code spans in `obsidian_get_links` and `obsidian_get_broken_links`. Fixes #37.
+- Show the right heading path for search results in notes with a code block in a list item, `#` lines in an HTML comment, or a line that starts with inline triple backticks. Notes indexed by an earlier version keep the old path until they change. To update all of them, run `obsidian_rag_index` with `force_reindex`.
+- Accept links to existing files of any type in `obsidian_get_broken_links`, such as `[[file.pdf]]`, `![[image.png]]`, and `[[note.md]]`. Fixes #37.
+- Read `[[note\|alias]]`, the form that Obsidian uses in tables, as a link to `note` in `obsidian_get_links` and `obsidian_get_broken_links`. Earlier versions kept the backslash and reported the link as broken.
+- Read notes with many unclosed `[[` links quickly in those two tools. Earlier versions took several seconds for one 8 KB line and could stop responding on a longer one.
 
 ## [2.4.3] - 2026-12-25
 

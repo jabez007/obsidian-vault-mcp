@@ -128,6 +128,15 @@ describe('findSectionRange', () => {
     expect(sectionText(`## Log\n\n${tag}\n## Next\n\nkeep\n`, 'Log')).toBe(`## Log\n\n${tag}\n`);
   });
 
+  it.each([
+    ['a list 12 levels deep', Array.from({ length: 12 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n')],
+    ['a list 200 levels deep', Array.from({ length: 200 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n')],
+    ['quotes 200 levels deep', `${'> '.repeat(200)}x`],
+    ['200 list markers on one line', `${'- '.repeat(200)}x`],
+  ])('ends the section at the next heading after %s', (_kind, block) => {
+    expect(sectionText(`## Log\n\n${block}\n\n## Next\n\nkeep\n`, 'Log')).toBe(`## Log\n\n${block}\n\n`);
+  });
+
   it('finds a heading between a first line that only starts with dashes and a later rule', () => {
     expect(sectionText('--- intro\n\n## Log\n\nbody\n\n---\n\n## End\n', 'Log')).toBe('## Log\n\nbody\n\n---\n\n');
   });

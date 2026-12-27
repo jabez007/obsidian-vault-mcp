@@ -44,6 +44,60 @@ describe('extractWikilinks', () => {
   it('handles links with heading anchors', () => {
     expect(extractWikilinks('[[Note#Section]]')).toEqual(['Note#Section']);
   });
+
+  it.each([
+    ['a fenced code block', '```bash\nif [[ -z "$password" ]]; then\n```\n\n[[Real]]'],
+    ['a tilde fence', '~~~mermaid\nB[[Broker Adapter]]\n~~~\n\n[[Real]]'],
+    ['a code block in a list item', '- ```bash\n  [[ -f x ]]\n  ```\n- [[Real]]'],
+    ['a code block in a quote', '> ```\n> [[ -f x ]]\n> ```\n\n[[Real]]'],
+    ['an indented code block', 'Run:\n\n    [[ -f x ]]\n\n[[Real]]'],
+    ['a code block that is never closed', '[[Real]]\n\n```\n[[ -f x ]]\n'],
+    ['a code block with Windows line endings', '```\r\n[[ -f x ]]\r\n```\r\n\r\n[[Real]]'],
+    ['a code span', 'Use `[[ -f x ]]` or [[Real]].'],
+    ['a code span with backticks in it', 'Use `` a ` [[ -f x ]] `` or [[Real]].'],
+    ['a code span with an HTML comment in it', 'Use `<!-- [[ -f x ]] -->` or [[Real]].'],
+    ['a pre element', '<pre><code>\n[[ -f x ]]\n\n[[ -f y ]]\n</code></pre>\n\n[[Real]]'],
+    ['a code span over two lines', 'Use `a\n[[ -f x ]]` or [[Real]].'],
+  ])('skips %s', (_name, content) => {
+    expect(extractWikilinks(content)).toEqual(['Real']);
+  });
+
+  it.each([
+    ['frontmatter', '---\nup: "[[Real]]"\n---\nText'],
+    ['a footnote that is only a link', 'Text[^1]\n\n[^1]: [[Real]]'],
+    ['a heading', '## [[Real]]'],
+    ['a table', '| a | b |\n| - | - |\n| 1 | [[Real]] |'],
+    ['a table, with an alias', '| a |\n| - |\n| [[Real\\|alias]] |'],
+    ['a table, with an image size', '| a |\n| - |\n| ![[Real\\|100]] |'],
+    ['a nested list', '- a\n    - b\n        - [[Real]]'],
+    ['a callout', '> [!note]\n> [[Real]]'],
+    ['an HTML block', '<details>\n[[Real]]\n</details>'],
+    ['a comment', '%% [[Real]] %%'],
+    ['an embed', '![[Real]]'],
+    ['text after a backtick that is never closed', 'A ` and [[Real]]'],
+    ['text between escaped backticks', 'A \\`[[Real]]\\`'],
+    ['text between backticks in separate paragraphs', 'A ` b\n\n[[Real]]\n\nc ` d'],
+    ['text after a URL with a backtick', '[x](https://example.com/`) [[Real]] `code`'],
+    ['text after an HTML attribute with a backtick', 'a <span title="`">[[Real]]</span> `code`'],
+    ['the text of a Markdown link', '[see [[Real]]](https://example.com)'],
+    ['front of parentheses', '[[Real]](text)'],
+    ['an HTML comment in a line', 'a <!-- [[Real]] --> b'],
+    ['an HTML comment', '<!--\n[[Real]]\n-->'],
+    ['a list 200 levels deep', Array.from({ length: 200 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n') + ' [[Real]]'],
+    ['text after a list 200 levels deep', Array.from({ length: 200 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n') + '\n\n[[Real]]'],
+    ['text after a link that is never closed', 'A [[ b and [[Real]]'],
+  ])('finds a link in %s', (_name, content) => {
+    expect(extractWikilinks(content)).toEqual(['Real']);
+  });
+
+  it.each([
+    ['links that are never closed', '[[a|'.repeat(2000)],
+    ['many paragraphs', 'Some text with `code` here.\n\n'.repeat(35_000)],
+  ])('reads %s in under two seconds', (_name, content) => {
+    const start = performance.now();
+    expect(extractWikilinks(content)).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
 });
 
 describe('replaceSection', () => {
@@ -114,6 +168,32 @@ describe('splitMarkdownByHeadingBreadcrumbs', () => {
     expect(blocks).toEqual([
       { text: '```bash\n# install deps\n\nnpm ci\n```', headingPath: 'Setup' },
       { text: 'After the fence.', headingPath: 'Setup' },
+    ]);
+  });
+
+  it.each([
+    ['a code block in a list item', '- ```bash\n  # comment\n\n  npm ci\n  ```'],
+    ['a code block in a nested list item', '- a\n    - b\n\n        ```bash\n        # comment\n\n        npm ci\n        ```'],
+    ['a code block that shows an opening fence', '````md\n```js\n# comment\n\nnpm ci\n```\n````'],
+    ['a code block whose content looks like another opening fence', '```md\n```js\n# comment\n\nnpm ci\n```'],
+    ['a line that starts with inline code', '```# comment``` is inline'],
+    ['an HTML comment', '<!--\n# comment\n-->'],
+  ])('keeps %s together and finds the next heading', (_name, block) => {
+    for (const eol of ['\n', '\r\n']) {
+      const blocks = splitMarkdownByHeadingBreadcrumbs(`# Setup\n\n${block}\n\n## Next\n\nText.\n`.replace(/\n/g, eol));
+      expect(blocks.at(-1)).toEqual({ text: 'Text.', headingPath: 'Setup > Next' });
+      expect(blocks.filter(({ text }) => text.includes('comment'))).toEqual([
+        { text: expect.stringContaining(block.includes('npm ci') ? 'npm ci' : 'comment'), headingPath: 'Setup' },
+      ]);
+    }
+  });
+
+  it('reads a body that opens with a rule as text, not frontmatter', () => {
+    expect(splitMarkdownByHeadingBreadcrumbs('---\n\n# One\n\nFirst.\n\n---\n\nSecond.')).toEqual([
+      { text: '---', headingPath: '' },
+      { text: 'First.', headingPath: 'One' },
+      { text: '---', headingPath: 'One' },
+      { text: 'Second.', headingPath: 'One' },
     ]);
   });
 });
