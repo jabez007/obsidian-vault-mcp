@@ -1,3 +1,22 @@
+# Release v2.4.5
+
+## Summary
+
+Version 2.4.5 finds the backlinks that earlier versions missed. `obsidian_get_backlinks` only found links written exactly like the name it was given. The links skill looks up a note by its path, such as `Projects/Note`, but Obsidian writes `[[Note]]` by default when the name is unique. The skill therefore missed most backlinks to notes in folders.
+
+## Highlights
+
+- `obsidian_get_backlinks` finds a link with or without the folder and the `.md` extension.
+- When several notes share a name, a link such as `[[Note]]` counts as the note at the vault root, as it does in Obsidian. If none is at the root, the tool lists the link and marks it as ambiguous.
+- `obsidian_get_backlinks` skips `[[...]]` in code, and reads `[[note\|alias]]` in a table as a link to `note`.
+- `obsidian_get_broken_links` reports links to a symbolic link in the vault whose file is missing.
+
+## Upgrade
+
+Update the plugin or extension, then restart your MCP host. If you configured the server by hand with `npx`, change the version in the host's configuration to `@2.4.5` before you restart. Existing indexes need no rebuild or rescan.
+
+---
+
 # Release v2.4.4
 
 ## Summary
