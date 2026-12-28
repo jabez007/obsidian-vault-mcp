@@ -124,6 +124,18 @@ describe('vault ignore policy', () => {
     ]);
   });
 
+  it('reports links to symbolic links whose file is missing', async () => {
+    await write('files/real.pdf');
+    await fs.symlink('files/real.pdf', path.join(vault, 'working.pdf'));
+    await fs.symlink('files/gone.pdf', path.join(vault, 'dangling.pdf'));
+    await fs.symlink('files/gone.md', path.join(vault, 'dangling note.md'));
+    await write('note.md', '[[working.pdf]] [[dangling.pdf]] [[dangling note]]');
+
+    const { content } = await dispatchMcpTool('obsidian_get_broken_links', {}, context());
+
+    expect(content[0].text.match(/\[\[.*?\]\]/g)).toEqual(['[[dangling.pdf]]', '[[dangling note]]']);
+  });
+
   it('excludes notes from every discovery tool and RAG while retaining them as existing link targets', async () => {
     await write('note.md', text + ' [[drafts/target]] [[missing]]');
     await write('drafts/target.md', text + ' [[note]]');

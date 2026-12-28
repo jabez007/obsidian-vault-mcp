@@ -1,4 +1,5 @@
 import * as fs from "fs/promises";
+import { existsSync } from "fs";
 import * as path from "path";
 import { assertNoteMutationAllowed, discoverFiles, discoverNotes, loadNotePolicy, NotePolicyError } from "../note-policy.js";
 import { getOrCreateDailyNote } from "../daily-note.js";
@@ -981,7 +982,9 @@ export const obsidianTools: ObsidianTool[] = [
             const files = await discoverNotes(vaultPath, policy, pattern);
             // Links to ignored notes and to attachments still work in Obsidian. A link
             // names a note with or without its extension, and other files with it.
-            const allFiles = await discoverFiles(vaultPath, "**/*");
+            // A symbolic link whose own target is missing doesn't open either.
+            const allFiles = (await discoverFiles(vaultPath, "**/*"))
+                .filter((file) => existsSync(path.join(vaultPath, file)));
             const linkNames = allFiles.flatMap((file) => file.endsWith(".md") ? [file, file.slice(0, -3)] : [file]);
             const nameSet = new Set(
                 linkNames.flatMap((name) => [path.basename(name).toLowerCase(), name.toLowerCase()]),

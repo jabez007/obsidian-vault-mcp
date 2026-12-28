@@ -49119,6 +49119,7 @@ init_note_policy();
 
 // src/tools/registry.ts
 var fs5 = __toESM(require("fs/promises"));
+var import_fs2 = require("fs");
 var path4 = __toESM(require("path"));
 init_note_policy();
 init_utils();
@@ -50011,7 +50012,7 @@ Content: ${result.text}
       const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
       const pattern = listNotesPattern(optionalString(args.subfolder));
       const files = await discoverNotes(vaultPath, policy, pattern);
-      const allFiles = await discoverFiles(vaultPath, "**/*");
+      const allFiles = (await discoverFiles(vaultPath, "**/*")).filter((file2) => (0, import_fs2.existsSync)(path4.join(vaultPath, file2)));
       const linkNames = allFiles.flatMap((file2) => file2.endsWith(".md") ? [file2, file2.slice(0, -3)] : [file2]);
       const nameSet = new Set(
         linkNames.flatMap((name) => [path4.basename(name).toLowerCase(), name.toLowerCase()])

@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 - Skip `[[...]]` in code blocks and code spans in `obsidian_get_backlinks`, and find links written as `[[note\|alias]]` in tables. The other two link tools got both fixes in 2.4.4.
+- Report links to a symbolic link in the vault whose file is missing in `obsidian_get_broken_links`.
 
 ## [2.4.4] - 2026-12-27
 
