@@ -80,6 +80,29 @@ describe('vault ignore policy', () => {
     expect(() => new NotePolicy('a\0b')).toThrow(`${IGNORE_FILE_NAME}:1`);
   });
 
+  it('finds the notes with a real link to a note', async () => {
+    await write('plain.md', 'See [[Target]].');
+    await write('case.md', 'See [[target]].');
+    await write('alias.md', 'See [[Target|the note]].');
+    await write('heading.md', 'See [[Target#Plan]].');
+    await write('embed.md', '![[Target]]');
+    await write('frontmatter.md', '---\nup: "[[Target]]"\n---\n');
+    await write('table.md', '| Note |\n| - |\n| [[Target\\|the note]] |');
+    await write('span.md', 'Write `[[Target]]` to link to it.');
+    await write('fence.md', '```bash\nif [[Target]]; then\n```');
+    await write('unclosed.md', 'See [[Target| for more.');
+    await write('longer.md', 'See [[Target two]] and [[My Target]].');
+    const backlinks = async (file_name: string) => {
+      const { content } = await dispatchMcpTool('obsidian_get_backlinks', { file_name }, context());
+      return Array.from(content[0].text.matchAll(/^- (.*)$/gm), match => match[1]).sort();
+    };
+
+    const linking = ['alias.md', 'case.md', 'embed.md', 'frontmatter.md', 'heading.md', 'plain.md', 'table.md'];
+    expect(await backlinks('Target')).toEqual(linking);
+    expect(await backlinks('Target.md')).toEqual(linking);
+    expect(await backlinks('Target#Plan')).toEqual(['heading.md']);
+  });
+
   it('accepts links to existing files of any type and reports only missing ones', async () => {
     await write('files/Guide.PDF');
     await write('files/image.png');

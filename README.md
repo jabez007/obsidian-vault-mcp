@@ -373,7 +373,7 @@ The following tools are exposed through the MCP server for either host:
 - `obsidian_read_note`: Read the full content of a note.
 
 ### Graph & Connections
-- `obsidian_get_backlinks`: Find all notes that link TO a specific note.
+- `obsidian_get_backlinks`: Find all notes that link TO a specific note. Links in code are skipped.
 - `obsidian_get_links`: Find all notes linked FROM a specific note.
 - `obsidian_get_broken_links`: Find wikilinks that point to a missing note or attachment. Links in code are skipped.
 

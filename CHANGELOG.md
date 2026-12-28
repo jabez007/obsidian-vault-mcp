@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Skip `[[...]]` in code blocks and code spans in `obsidian_get_backlinks`, and find links written as `[[note\|alias]]` in tables. The other two link tools got both fixes in 2.4.4.
+
 ## [2.4.4] - 2026-12-26
 
 - Find only real headings in `obsidian_replace_section` and `obsidian_insert_at_heading`. Earlier versions also matched `#` lines in code blocks, HTML comments, and frontmatter, so an edit could cut a code block in half or overwrite frontmatter. When a heading appears only in one of those places, `obsidian_replace_section` now returns an error and `obsidian_insert_at_heading` adds a new section.

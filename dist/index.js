@@ -49579,7 +49579,7 @@ Content: ${result.text}
   },
   {
     name: "obsidian_get_backlinks",
-    description: "Find all notes that link to a specific note.",
+    description: "Find all notes that link to a specific note. Links in code are skipped.",
     inputSchema: {
       type: "object",
       properties: {
@@ -49600,10 +49600,11 @@ Content: ${result.text}
       const vaultPath = context.getVaultPath(args.vault_path);
       const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
       const target = String(args.file_name).replace(/\.md$/i, "");
-      const linkRegex = new RegExp(
-        `\\[\\[${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([\\]\\|#])`,
-        "i"
-      );
+      const wanted = target.toLowerCase();
+      const linksToTarget = (content) => {
+        const text2 = content.toLowerCase();
+        return text2.includes(`[[${wanted}`) && extractWikilinks(text2).some((link2) => link2 === wanted || link2.startsWith(`${wanted}#`));
+      };
       const files = await discoverNotes(vaultPath, policy);
       const backlinks = [];
       const batchSize = 50;
@@ -49616,7 +49617,7 @@ Content: ${result.text}
                 getSafeFilePath(vaultPath, file2),
                 "utf-8"
               );
-              if (linkRegex.test(content)) {
+              if (linksToTarget(content)) {
                 backlinks.push(file2);
               }
             } catch {
