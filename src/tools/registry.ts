@@ -2,6 +2,7 @@ import * as fs from "fs/promises";
 import { existsSync } from "fs";
 import * as path from "path";
 import { assertNoteMutationAllowed, discoverFiles, discoverNotes, loadNotePolicy, NotePolicyError } from "../note-policy.js";
+import { createBacklinkMatcher } from "../backlinks.js";
 import { getOrCreateDailyNote } from "../daily-note.js";
 import {
     applyFrontmatterUpdate,
@@ -524,7 +525,7 @@ export const obsidianTools: ObsidianTool[] = [
     },
     {
         name: "obsidian_get_backlinks",
-        description: "Find all notes that link to a specific note. Links in code are skipped.",
+        description: "Find all notes that link to a specific note, whether or not the link includes the folder. Links in code are skipped. A link is marked as ambiguous when several notes share its name.",
         inputSchema: {
             type: "object",
             properties: {
@@ -533,7 +534,7 @@ export const obsidianTools: ObsidianTool[] = [
                     minLength: 1,
                     pattern: "\\S",
                     description:
-                        "Name of the note to find backlinks for (without extension)",
+                        "Name or relative path of the note to find backlinks for. Use the path when several notes share the name.",
                 },
                 vault_path: {
                     type: "string",
@@ -546,14 +547,9 @@ export const obsidianTools: ObsidianTool[] = [
             const vaultPath = context.getVaultPath(args.vault_path);
             const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
             const target = String(args.file_name).replace(/\.md$/i, "");
-            const wanted = target.toLowerCase();
-            const linksToTarget = (content: string) => {
-                const text = content.toLowerCase();
-                // Parsing is slow, and most notes never mention the target.
-                return text.includes(`[[${wanted}`) && extractWikilinks(text)
-                    .some((link) => link === wanted || link.startsWith(`${wanted}#`));
-            };
-            const files = await discoverNotes(vaultPath, policy);
+            const allNotes = await discoverFiles(vaultPath, "**/*.md");
+            const files = allNotes.filter((file) => policy.includes(file));
+            const countNotesMeant = createBacklinkMatcher(target, allNotes);
             const backlinks: string[] = [];
             const batchSize = 50;
 
@@ -566,8 +562,11 @@ export const obsidianTools: ObsidianTool[] = [
                                 getSafeFilePath(vaultPath, file),
                                 "utf-8",
                             );
-                            if (linksToTarget(content)) {
+                            const notesMeant = countNotesMeant(content);
+                            if (notesMeant === 1) {
                                 backlinks.push(file);
+                            } else if (notesMeant > 1) {
+                                backlinks.push(`${file} (ambiguous: ${notesMeant} notes share this name)`);
                             }
                         } catch {
                             /* ignore unreadable files */
