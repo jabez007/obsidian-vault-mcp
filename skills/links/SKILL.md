@@ -17,7 +17,7 @@ Map the link graph around a specific note.
 4. Call `obsidian_get_backlinks` with that path-without-extension as `file_name` to find incoming links.
 5. Present a connection map:
    - **Outgoing links**: Notes this note references
-   - **Incoming links**: Notes that reference this note
+   - **Incoming links**: Notes that reference this note. List results marked `ambiguous` separately, since each may link to another note with the same name.
 
 ## Arguments
 

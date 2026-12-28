@@ -40,6 +40,11 @@ describe('vault ignore policy', () => {
     await fs.writeFile(path.join(vault, relative), content);
   }
 
+  async function backlinks(file_name: string) {
+    const { content } = await dispatchMcpTool('obsidian_get_backlinks', { file_name }, context());
+    return Array.from(content[0].text.matchAll(/^- (.*)$/gm), match => match[1]).sort();
+  }
+
   async function rows() {
     const db = await lancedb.connect(path.join(store, 'lancedb'));
     const table = await db.openTable('notes');
@@ -80,6 +85,97 @@ describe('vault ignore policy', () => {
     expect(() => new NotePolicy('a\0b')).toThrow(`${IGNORE_FILE_NAME}:1`);
   });
 
+  it('finds the notes with a real link to a note', async () => {
+    await write('plain.md', 'See [[Target]].');
+    await write('case.md', 'See [[target]].');
+    await write('alias.md', 'See [[Target|the note]].');
+    await write('heading.md', 'See [[Target#Plan]].');
+    await write('embed.md', '![[Target]]');
+    await write('frontmatter.md', '---\nup: "[[Target]]"\n---\n');
+    await write('table.md', '| Note |\n| - |\n| [[Target\\|the note]] |');
+    await write('span.md', 'Write `[[Target]]` to link to it.');
+    await write('fence.md', '```bash\nif [[Target]]; then\n```');
+    await write('unclosed.md', 'See [[Target| for more.');
+    await write('longer.md', 'See [[Target two]] and [[My Target]].');
+    const linking = ['alias.md', 'case.md', 'embed.md', 'frontmatter.md', 'heading.md', 'plain.md', 'table.md'];
+    expect(await backlinks('Target')).toEqual(linking);
+    expect(await backlinks('Target.md')).toEqual(linking);
+    expect(await backlinks('Target#Plan')).toEqual(['heading.md']);
+  });
+
+  it('finds links to a note with or without its folder and extension', async () => {
+    await write('Projects/Note.md');
+    await write('name.md', '[[Note]]');
+    await write('name and extension.md', '[[Note.md#Plan]]');
+    await write('path.md', '[[projects/note|the note]]');
+    await write('path and extension.md', '[[Projects/Note.md]]');
+    await write('other folder.md', '[[Archive/Note]]');
+
+    const linking = ['name and extension.md', 'name.md', 'path and extension.md', 'path.md'];
+    expect(await backlinks('Projects/Note')).toEqual(linking);
+    expect(await backlinks('Projects/Note.md')).toEqual(linking);
+    expect(await backlinks('Note')).toEqual(linking);
+    expect(await backlinks('Projects/Note#Plan')).toEqual(['name and extension.md']);
+  });
+
+  it('marks a link as ambiguous when several notes share its name', async () => {
+    await write('Projects/Note.md');
+    await write('Archive/Note.md');
+    await write('name.md', '[[Note]]');
+    await write('path.md', '[[Projects/Note]]');
+    await write('both.md', '[[Note]] [[Projects/Note]]');
+    await write('archive.md', '[[Archive/Note]]');
+
+    const ambiguousName = 'name.md (ambiguous: 2 notes share this name)';
+    expect(await backlinks('Projects/Note')).toEqual(['both.md', ambiguousName, 'path.md']);
+    expect(await backlinks('Note')).toEqual(['archive.md', 'both.md', ambiguousName, 'path.md']);
+  });
+
+  it('reads a link without a folder as the note at the vault root when there is one', async () => {
+    await write('Note.md');
+    await write('Projects/Note.md');
+    await write('name.md', '[[Note]]');
+    await write('Projects/sibling.md', '[[Note]]');
+    await write('path.md', '[[Projects/Note]]');
+
+    expect(await backlinks('Note')).toEqual(['Projects/sibling.md', 'name.md']);
+    expect(await backlinks('Projects/Note')).toEqual(['path.md']);
+  });
+
+  it('ignores symbolic links whose file is missing when it works out what a link means', async () => {
+    await write('Projects/Note.md');
+    await write('name.md', '[[Note]]');
+    await fs.mkdir(path.join(vault, 'Archive'));
+    await fs.symlink('gone.md', path.join(vault, 'Archive/Note.md'));
+    expect(await backlinks('Projects/Note')).toEqual(['name.md']);
+
+    await fs.symlink('gone.md', path.join(vault, 'Note.md'));
+    expect(await backlinks('Projects/Note')).toEqual(['name.md']);
+  });
+
+  it('keeps notes named Note.md and Note.md.md apart', async () => {
+    await write('Note.md');
+    await write('Note.md.md');
+    await write('name.md', '[[Note]]');
+
+    expect(await backlinks('Note.md')).toEqual(['name.md']);
+    expect(await backlinks('Note.md.md')).toEqual([]);
+  });
+
+  it('finds a note with a very large number of links', async () => {
+    await write('many.md', Array.from({ length: 150_000 }, (_, i) => `[[Note#${i}]]`).join('\n\n'));
+
+    expect(await backlinks('Note')).toEqual(['many.md']);
+  });
+
+  it('finds links to a note that does not exist', async () => {
+    await write('name.md', '[[Idea]]');
+    await write('path.md', '[[Projects/Idea]]');
+
+    expect(await backlinks('Idea')).toEqual(['name.md']);
+    expect(await backlinks('Projects/Idea')).toEqual(['path.md']);
+  });
+
   it('accepts links to existing files of any type and reports only missing ones', async () => {
     await write('files/Guide.PDF');
     await write('files/image.png');
@@ -99,6 +195,18 @@ describe('vault ignore policy', () => {
     expect(content[0].text.match(/\[\[.*?\]\]/g)).toEqual([
       '[[gone.pdf]]', '[[other/image.png]]', '[[image]]', '[[hidden.pdf]]',
     ]);
+  });
+
+  it('reports links to symbolic links whose file is missing', async () => {
+    await write('files/real.pdf');
+    await fs.symlink('files/real.pdf', path.join(vault, 'working.pdf'));
+    await fs.symlink('files/gone.pdf', path.join(vault, 'dangling.pdf'));
+    await fs.symlink('files/gone.md', path.join(vault, 'dangling note.md'));
+    await write('note.md', '[[working.pdf]] [[dangling.pdf]] [[dangling note]]');
+
+    const { content } = await dispatchMcpTool('obsidian_get_broken_links', {}, context());
+
+    expect(content[0].text.match(/\[\[.*?\]\]/g)).toEqual(['[[dangling.pdf]]', '[[dangling note]]']);
   });
 
   it('excludes notes from every discovery tool and RAG while retaining them as existing link targets', async () => {

@@ -1,6 +1,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
-import { assertNoteMutationAllowed, discoverFiles, discoverNotes, loadNotePolicy, NotePolicyError } from "../note-policy.js";
+import { assertNoteMutationAllowed, discoverLinkTargets, discoverNotes, loadNotePolicy, NotePolicyError } from "../note-policy.js";
+import { createBacklinkMatcher } from "../backlinks.js";
 import { getOrCreateDailyNote } from "../daily-note.js";
 import {
     applyFrontmatterUpdate,
@@ -523,7 +524,7 @@ export const obsidianTools: ObsidianTool[] = [
     },
     {
         name: "obsidian_get_backlinks",
-        description: "Find all notes that link to a specific note.",
+        description: "Find all notes that link to a specific note, whether or not the link includes the folder. Links in code are skipped. A link is marked as ambiguous when several notes share its name.",
         inputSchema: {
             type: "object",
             properties: {
@@ -532,7 +533,7 @@ export const obsidianTools: ObsidianTool[] = [
                     minLength: 1,
                     pattern: "\\S",
                     description:
-                        "Name of the note to find backlinks for (without extension)",
+                        "Name or relative path of the note to find backlinks for. Use the path when several notes share the name.",
                 },
                 vault_path: {
                     type: "string",
@@ -545,11 +546,9 @@ export const obsidianTools: ObsidianTool[] = [
             const vaultPath = context.getVaultPath(args.vault_path);
             const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
             const target = String(args.file_name).replace(/\.md$/i, "");
-            const linkRegex = new RegExp(
-                `\\[\\[${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([\\]\\|#])`,
-                "i",
-            );
-            const files = await discoverNotes(vaultPath, policy);
+            const allNotes = await discoverLinkTargets(vaultPath, "**/*.md");
+            const files = allNotes.filter((file) => policy.includes(file));
+            const countNotesMeant = createBacklinkMatcher(String(args.file_name), allNotes);
             const backlinks: string[] = [];
             const batchSize = 50;
 
@@ -562,8 +561,11 @@ export const obsidianTools: ObsidianTool[] = [
                                 getSafeFilePath(vaultPath, file),
                                 "utf-8",
                             );
-                            if (linkRegex.test(content)) {
+                            const notesMeant = countNotesMeant(content);
+                            if (notesMeant === 1) {
                                 backlinks.push(file);
+                            } else if (notesMeant > 1) {
+                                backlinks.push(`${file} (ambiguous: ${notesMeant} notes share this name)`);
                             }
                         } catch {
                             /* ignore unreadable files */
@@ -978,7 +980,7 @@ export const obsidianTools: ObsidianTool[] = [
             const files = await discoverNotes(vaultPath, policy, pattern);
             // Links to ignored notes and to attachments still work in Obsidian. A link
             // names a note with or without its extension, and other files with it.
-            const allFiles = await discoverFiles(vaultPath, "**/*");
+            const allFiles = await discoverLinkTargets(vaultPath, "**/*");
             const linkNames = allFiles.flatMap((file) => file.endsWith(".md") ? [file, file.slice(0, -3)] : [file]);
             const nameSet = new Set(
                 linkNames.flatMap((name) => [path.basename(name).toLowerCase(), name.toLowerCase()]),

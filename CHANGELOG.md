@@ -4,7 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [2.4.4] - 2026-12-26
+## [2.4.5] - 2026-12-28
+
+- Skip `[[...]]` in code blocks and code spans in `obsidian_get_backlinks`, and find links written as `[[note\|alias]]` in tables. The other two link tools got both fixes in 2.4.4.
+- Find links written with or without the folder and the `.md` extension in `obsidian_get_backlinks`. A lookup of `Projects/Note` used to miss `[[Note]]`, which is how Obsidian writes the link by default, so the links skill missed most backlinks to notes in folders. When several notes share a name and none is at the vault root, a link such as `[[Note]]` is listed and marked as ambiguous.
+- Report links to a symbolic link in the vault whose file is missing in `obsidian_get_broken_links`.
+
+## [2.4.4] - 2026-12-27
 
 - Find only real headings in `obsidian_replace_section` and `obsidian_insert_at_heading`. Earlier versions also matched `#` lines in code blocks, HTML comments, and frontmatter, so an edit could cut a code block in half or overwrite frontmatter. When a heading appears only in one of those places, `obsidian_replace_section` now returns an error and `obsidian_insert_at_heading` adds a new section.
 - Skip `[[...]]` in code blocks and code spans in `obsidian_get_links` and `obsidian_get_broken_links`. Fixes #37.

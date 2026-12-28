@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -86,11 +87,16 @@ export async function loadNotePolicy(vaultPath: string): Promise<NotePolicy> {
 }
 
 /** Find files in the vault that match a glob pattern. Leaves out hidden files and links that lead outside the vault. */
-export async function discoverFiles(vaultPath: string, pattern: string): Promise<string[]> {
+async function discoverFiles(vaultPath: string, pattern: string): Promise<string[]> {
   const files = await glob(pattern, { cwd: vaultPath, follow: true, dot: false, nocase: false, nodir: true });
   return files.filter(file => {
     try { getSafeFilePath(vaultPath, file); return true; } catch { return false; }
   });
+}
+
+/** Find files that a link can open. Leaves out a symbolic link whose own target is missing. */
+export async function discoverLinkTargets(vaultPath: string, pattern: string): Promise<string[]> {
+  return (await discoverFiles(vaultPath, pattern)).filter(file => existsSync(path.join(vaultPath, file)));
 }
 
 export async function discoverNotes(vaultPath: string, policy: NotePolicy, pattern = '**/*.md'): Promise<string[]> {

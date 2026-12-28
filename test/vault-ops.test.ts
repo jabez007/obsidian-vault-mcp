@@ -70,21 +70,6 @@ describe('vault file operations', () => {
     expect(links).toEqual(['PageA', 'PageB']);
   });
 
-  it('get_backlinks finds linking notes', async () => {
-    await fs.writeFile(path.join(vaultDir, 'source.md'), 'Links to [[Target]].', 'utf-8');
-    await fs.writeFile(path.join(vaultDir, 'other.md'), 'No links here.', 'utf-8');
-
-    const target = 'Target';
-    const linkRegex = new RegExp(`\\[\\[${target}([\\]\\|#])`, 'i');
-    const files = await fs.readdir(vaultDir);
-    const backlinks: string[] = [];
-    for (const f of files) {
-      const content = await fs.readFile(path.join(vaultDir, f), 'utf-8');
-      if (linkRegex.test(content)) backlinks.push(f);
-    }
-    expect(backlinks).toEqual(['source.md']);
-  });
-
   it('move_note renames file', async () => {
     const src = path.join(vaultDir, 'old.md');
     const dest = path.join(vaultDir, 'new.md');
