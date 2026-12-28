@@ -1,7 +1,6 @@
 import * as fs from "fs/promises";
-import { existsSync } from "fs";
 import * as path from "path";
-import { assertNoteMutationAllowed, discoverFiles, discoverNotes, loadNotePolicy, NotePolicyError } from "../note-policy.js";
+import { assertNoteMutationAllowed, discoverLinkTargets, discoverNotes, loadNotePolicy, NotePolicyError } from "../note-policy.js";
 import { createBacklinkMatcher } from "../backlinks.js";
 import { getOrCreateDailyNote } from "../daily-note.js";
 import {
@@ -547,9 +546,9 @@ export const obsidianTools: ObsidianTool[] = [
             const vaultPath = context.getVaultPath(args.vault_path);
             const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
             const target = String(args.file_name).replace(/\.md$/i, "");
-            const allNotes = await discoverFiles(vaultPath, "**/*.md");
+            const allNotes = await discoverLinkTargets(vaultPath, "**/*.md");
             const files = allNotes.filter((file) => policy.includes(file));
-            const countNotesMeant = createBacklinkMatcher(target, allNotes);
+            const countNotesMeant = createBacklinkMatcher(String(args.file_name), allNotes);
             const backlinks: string[] = [];
             const batchSize = 50;
 
@@ -981,9 +980,7 @@ export const obsidianTools: ObsidianTool[] = [
             const files = await discoverNotes(vaultPath, policy, pattern);
             // Links to ignored notes and to attachments still work in Obsidian. A link
             // names a note with or without its extension, and other files with it.
-            // A symbolic link whose own target is missing doesn't open either.
-            const allFiles = (await discoverFiles(vaultPath, "**/*"))
-                .filter((file) => existsSync(path.join(vaultPath, file)));
+            const allFiles = await discoverLinkTargets(vaultPath, "**/*");
             const linkNames = allFiles.flatMap((file) => file.endsWith(".md") ? [file, file.slice(0, -3)] : [file]);
             const nameSet = new Set(
                 linkNames.flatMap((name) => [path.basename(name).toLowerCase(), name.toLowerCase()]),

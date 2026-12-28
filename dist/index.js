@@ -24650,6 +24650,9 @@ async function discoverFiles(vaultPath, pattern) {
     }
   });
 }
+async function discoverLinkTargets(vaultPath, pattern) {
+  return (await discoverFiles(vaultPath, pattern)).filter((file2) => (0, import_node_fs.existsSync)(path2.join(vaultPath, file2)));
+}
 async function discoverNotes(vaultPath, policy, pattern = "**/*.md") {
   return (await discoverFiles(vaultPath, pattern)).filter((file2) => policy.includes(file2));
 }
@@ -24690,10 +24693,11 @@ async function resolveStoredNotePath(vaultPath, relativePath, fileSystem = direc
   }
   return stored.join("/");
 }
-var fs3, path2, import_node_crypto, import_node_util2, import_ignore, IGNORE_FILE_NAME, INDEX_METADATA_VERSION, RULES_VERSION, NotePolicyError, NotePolicy, directoryReader;
+var import_node_fs, fs3, path2, import_node_crypto, import_node_util2, import_ignore, IGNORE_FILE_NAME, INDEX_METADATA_VERSION, RULES_VERSION, NotePolicyError, NotePolicy, directoryReader;
 var init_note_policy = __esm({
   "src/note-policy.ts"() {
     "use strict";
+    import_node_fs = require("node:fs");
     fs3 = __toESM(require("node:fs/promises"));
     path2 = __toESM(require("node:path"));
     import_node_crypto = require("node:crypto");
@@ -47545,7 +47549,7 @@ async function inventory(root, entries) {
       for (const entry of await fs7.readdir(absolute)) await visit(path6.join(relative4, entry));
     } else if (stat3.isFile()) {
       const hash2 = (0, import_node_crypto2.createHash)("sha256");
-      for await (const chunk of (0, import_node_fs.createReadStream)(absolute)) hash2.update(chunk);
+      for await (const chunk of (0, import_node_fs2.createReadStream)(absolute)) hash2.update(chunk);
       files.push({ path: relative4.split(path6.sep).join("/"), bytes: stat3.size, sha256: hash2.digest("hex") });
     } else {
       throw new Error(`Unsupported snapshot file type: ${absolute}`);
@@ -47773,12 +47777,12 @@ async function prepareSnapshot(basePath, expectedSchema, schemaVersion, policy, 
     await fs7.rm(temporaryPath, { recursive: true, force: true });
   }
 }
-var fs7, import_node_fs, path6, import_node_crypto2, lancedb, POLICY_VERSION, COMPANION_FILES, PAYLOAD_ENTRIES, MANIFEST_FILE, MAX_MAINTENANCE_PASSES, ENGINE_VERSION;
+var fs7, import_node_fs2, path6, import_node_crypto2, lancedb, POLICY_VERSION, COMPANION_FILES, PAYLOAD_ENTRIES, MANIFEST_FILE, MAX_MAINTENANCE_PASSES, ENGINE_VERSION;
 var init_snapshot = __esm({
   "src/rag/snapshot.ts"() {
     "use strict";
     fs7 = __toESM(require("node:fs/promises"));
-    import_node_fs = require("node:fs");
+    import_node_fs2 = require("node:fs");
     path6 = __toESM(require("node:path"));
     import_node_crypto2 = require("node:crypto");
     lancedb = __toESM(require("@lancedb/lancedb"));
@@ -47788,7 +47792,7 @@ var init_snapshot = __esm({
     PAYLOAD_ENTRIES = ["lancedb", ...COMPANION_FILES];
     MANIFEST_FILE = "snapshot.json";
     MAX_MAINTENANCE_PASSES = 5;
-    ENGINE_VERSION = JSON.parse((0, import_node_fs.readFileSync)(path6.join(path6.dirname(require.resolve("@lancedb/lancedb")), "..", "package.json"), "utf8")).version;
+    ENGINE_VERSION = JSON.parse((0, import_node_fs2.readFileSync)(path6.join(path6.dirname(require.resolve("@lancedb/lancedb")), "..", "package.json"), "utf8")).version;
   }
 });
 
@@ -49119,7 +49123,6 @@ init_note_policy();
 
 // src/tools/registry.ts
 var fs5 = __toESM(require("fs/promises"));
-var import_fs2 = require("fs");
 var path5 = __toESM(require("path"));
 init_note_policy();
 
@@ -49145,8 +49148,13 @@ function createBacklinkMatcher(noteName, notePaths) {
   return (content) => {
     const text2 = content.toLowerCase();
     if (!text2.includes(`[[${baseName}`) && !text2.includes(`/${baseName}`)) return 0;
-    const meanings = extractWikilinks(text2).map(parseLink).filter(({ heading: heading2 }) => hasWantedHeading(heading2)).map(({ name }) => notesMeantBy(name)).filter((notes) => notes.some((note) => targets.includes(note)));
-    return meanings.length === 0 ? 0 : Math.min(...meanings.map((notes) => notes.length));
+    let fewestNotes = 0;
+    for (const { name, heading: heading2 } of extractWikilinks(text2).map(parseLink)) {
+      const notes = notesMeantBy(name);
+      if (!hasWantedHeading(heading2) || !notes.some((note) => targets.includes(note))) continue;
+      if (fewestNotes === 0 || notes.length < fewestNotes) fewestNotes = notes.length;
+    }
+    return fewestNotes;
   };
 }
 
@@ -49630,9 +49638,9 @@ Content: ${result.text}
       const vaultPath = context.getVaultPath(args.vault_path);
       const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
       const target = String(args.file_name).replace(/\.md$/i, "");
-      const allNotes = await discoverFiles(vaultPath, "**/*.md");
+      const allNotes = await discoverLinkTargets(vaultPath, "**/*.md");
       const files = allNotes.filter((file2) => policy.includes(file2));
-      const countNotesMeant = createBacklinkMatcher(target, allNotes);
+      const countNotesMeant = createBacklinkMatcher(String(args.file_name), allNotes);
       const backlinks = [];
       const batchSize = 50;
       for (let i = 0; i < files.length; i += batchSize) {
@@ -50041,7 +50049,7 @@ Content: ${result.text}
       const policy = context.notePolicy ?? await loadNotePolicy(vaultPath);
       const pattern = listNotesPattern(optionalString(args.subfolder));
       const files = await discoverNotes(vaultPath, policy, pattern);
-      const allFiles = (await discoverFiles(vaultPath, "**/*")).filter((file2) => (0, import_fs2.existsSync)(path5.join(vaultPath, file2)));
+      const allFiles = await discoverLinkTargets(vaultPath, "**/*");
       const linkNames = allFiles.flatMap((file2) => file2.endsWith(".md") ? [file2, file2.slice(0, -3)] : [file2]);
       const nameSet = new Set(
         linkNames.flatMap((name) => [path5.basename(name).toLowerCase(), name.toLowerCase()])

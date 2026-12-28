@@ -142,6 +142,32 @@ describe('vault ignore policy', () => {
     expect(await backlinks('Projects/Note')).toEqual(['path.md']);
   });
 
+  it('ignores symbolic links whose file is missing when it works out what a link means', async () => {
+    await write('Projects/Note.md');
+    await write('name.md', '[[Note]]');
+    await fs.mkdir(path.join(vault, 'Archive'));
+    await fs.symlink('gone.md', path.join(vault, 'Archive/Note.md'));
+    expect(await backlinks('Projects/Note')).toEqual(['name.md']);
+
+    await fs.symlink('gone.md', path.join(vault, 'Note.md'));
+    expect(await backlinks('Projects/Note')).toEqual(['name.md']);
+  });
+
+  it('keeps notes named Note.md and Note.md.md apart', async () => {
+    await write('Note.md');
+    await write('Note.md.md');
+    await write('name.md', '[[Note]]');
+
+    expect(await backlinks('Note.md')).toEqual(['name.md']);
+    expect(await backlinks('Note.md.md')).toEqual([]);
+  });
+
+  it('finds a note with a very large number of links', async () => {
+    await write('many.md', Array.from({ length: 150_000 }, (_, i) => `[[Note#${i}]]`).join('\n\n'));
+
+    expect(await backlinks('Note')).toEqual(['many.md']);
+  });
+
   it('finds links to a note that does not exist', async () => {
     await write('name.md', '[[Idea]]');
     await write('path.md', '[[Projects/Idea]]');

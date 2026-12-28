@@ -41,11 +41,12 @@ export function createBacklinkMatcher(noteName: string, notePaths: string[]): (c
     // Parsing is slow, and most notes never mention the target.
     if (!text.includes(`[[${baseName}`) && !text.includes(`/${baseName}`)) return 0;
 
-    const meanings = extractWikilinks(text)
-      .map(parseLink)
-      .filter(({ heading }) => hasWantedHeading(heading))
-      .map(({ name }) => notesMeantBy(name))
-      .filter(notes => notes.some(note => targets.includes(note)));
-    return meanings.length === 0 ? 0 : Math.min(...meanings.map(notes => notes.length));
+    let fewestNotes = 0;
+    for (const { name, heading } of extractWikilinks(text).map(parseLink)) {
+      const notes = notesMeantBy(name);
+      if (!hasWantedHeading(heading) || !notes.some(note => targets.includes(note))) continue;
+      if (fewestNotes === 0 || notes.length < fewestNotes) fewestNotes = notes.length;
+    }
+    return fewestNotes;
   };
 }
